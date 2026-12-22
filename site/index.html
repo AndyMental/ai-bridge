@@ -70,8 +70,16 @@
     <h2>How it works</h2>
     <div class="routes">
       <div class="main-route">
-        <h3>ChatGPT's connectors</h3>
-        <p>The bridge calls the ChatGPT desktop app directly. No AI model runs in between, so what comes back is what the connector returned.</p>
+        <div>
+          <h3>ChatGPT's connectors</h3>
+          <p>The bridge calls the ChatGPT desktop app directly. No AI model runs in between, so what comes back is what the connector returned.</p>
+        </div>
+        <ol class="path">
+          <li>You ask Claude for a file in Google Drive</li>
+          <li>AI Bridge passes the request to the ChatGPT app</li>
+          <li>ChatGPT's Drive connector reads it</li>
+          <li>The result comes back to Claude</li>
+        </ol>
       </div>
       <div>
         <h3>Claude's connectors</h3>
