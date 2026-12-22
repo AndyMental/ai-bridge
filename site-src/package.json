@@ -1,0 +1,7 @@
+{
+  "name": "ai-bridge-site-scene",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "esbuild scene.js --bundle --minify --format=esm --target=es2022 --legal-comments=eof --outfile=../site/scene.js" },
+  "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" }
+}

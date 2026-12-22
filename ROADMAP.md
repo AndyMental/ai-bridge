@@ -2,6 +2,8 @@
 
 The goal: whichever AI app you ask from, it can read through any connector you have set up in any other AI app. Always read-only.
 
+The next step is to make the bridge two-way: one AI hands work to another and gets the answer back, with no copying, pasting or prompt writing by you.
+
 ## Working now
 
 - **ChatGPT's connectors**, through the ChatGPT desktop app.
@@ -11,9 +13,15 @@ The goal: whichever AI app you ask from, it can read through any connector you h
 
 ## Next
 
-1. **Connectors that need a sign-in.** Some web connectors keep their sign-in inside the app that added them. The bridge needs its own sign-in for those, done by you in the browser.
-2. **Connectors with no read-only labels.** Many never say which of their tools only read, so the bridge refuses all of them. You should be able to approve exact tool names yourself, as you already can for Claude.
-3. **Project-level connectors.** Only each app's main settings file is read today, not the ones kept inside a project folder.
+1. **Two-way handoff.** Today one AI can read another's connectors. With this, you could say "hand this to ChatGPT and bring back the answer", from either side. What it has to do:
+   - Carry the question and the background it needs, so you never write a prompt for the other app.
+   - Show you what will be sent before it goes.
+   - Bring the answer back into the chat you started from.
+   - Return a clear error if something did not arrive, never a partial answer that looks complete.
+   - Stay read-only towards your connected apps: the other AI can answer, but it can't send, edit or delete anything.
+2. **Connectors that need a sign-in.** Some web connectors keep their sign-in inside the app that added them. The bridge needs its own sign-in for those, done by you in the browser.
+3. **Connectors with no read-only labels.** Many never say which of their tools only read, so the bridge refuses all of them. You should be able to approve exact tool names yourself, as you already can for Claude.
+4. **Project-level connectors.** Only each app's main settings file is read today, not the ones kept inside a project folder.
 
 ## Being checked
 

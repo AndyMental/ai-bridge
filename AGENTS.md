@@ -104,7 +104,7 @@ If `codex` is not found on macOS, use `/Applications/ChatGPT.app/Contents/Resour
 - When testing the installer, set `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to temporary folders. The skill links are always made in the real home folder, so re-run it from the real clone afterwards.
 - `npm run build`, `npm test`, `npm run smoke` (live, read-only). Tests need a build first.
 - `src/server.ts` tools · `src/chatgpt.ts` app-server client · `src/claude.ts` headless Claude · `src/local.ts` connectors from other apps' settings files · `src/gate.ts` hook that blocks unlisted tools · `src/platform.ts` everything that differs per system · `src/register.ts` turning the bridge on · `src/detect.ts` known AI tools · `src/plan.ts` setup steps · `src/cli.ts` commands.
-- `site/` is the website (plain HTML, no build). Pushing to `main` puts it live. Vercel settings stay in the ignored `.vercel` folder; never commit them or any token.
+- `site/` is the website (plain HTML, light mode only, no build on Vercel). Its 3D scenes are built from `site-src/scene.js` into `site/scene.js`: `cd site-src && npm install && npm run build`, then commit both. Pushing to `main` puts it live. Vercel settings stay in the ignored `.vercel` folder; never commit them or any token.
 - To recognise another AI tool, add a line to `KNOWN` in `src/detect.ts`.
 - ROADMAP.md says what comes next. Update it, and the roadmap on the site, when something ships.
 - Keep it read-only, never print fetched content in tests, and return an error rather than an answer that no connector backed.

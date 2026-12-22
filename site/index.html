@@ -6,47 +6,136 @@
 <title>AI Bridge: let Claude and ChatGPT read through each other's connectors</title>
 <meta name="description" content="AI Bridge is a free, open-source, read-only tool that lets Claude and ChatGPT use each other's connectors. Read how it was built and where it needs help.">
 <link rel="canonical" href="https://use-ai-bridge.vercel.app/">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AI Bridge">
-<meta property="og:title" content="AI Bridge: how it was built, and where it needs help">
+<meta property="og:title" content="AI Bridge: the bridge between your AIs">
 <meta property="og:description" content="A free, open-source, read-only tool that lets Claude and ChatGPT read through each other's connectors.">
 <meta property="og:url" content="https://use-ai-bridge.vercel.app/">
 <meta property="og:image" content="https://use-ai-bridge.vercel.app/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="AI Bridge. Let Claude and ChatGPT read through each other's connectors.">
+<meta property="og:image:alt" content="The bridge between your AIs: a blue half and an orange half joined, with data crossing both ways">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/copy.js" defer></script>
+<script src="/scene.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav wrap">
   <a class="brand" href="/">AI Bridge</a>
   <nav aria-label="Main">
-    <a href="#history">History</a>
     <a href="#how">How it works</a>
     <a href="#roadmap">Roadmap</a>
+    <a href="#history">History</a>
     <a href="#contribute">Contribute</a>
     <a href="https://github.com/AndyMental/ai-bridge">GitHub</a>
   </nav>
 </header>
 
 <main id="main">
-  <section class="hero wrap">
-    <h1>Let Claude and ChatGPT read through each other's connectors</h1>
-    <p class="lead">AI Bridge is a free, read-only tool for your own computer. Ask in one app and it reads from the other.</p>
-    <p class="actions"><a class="btn" href="#setup">Set it up</a><a class="btn ghost" href="#contribute">Help build it</a></p>
-    <img src="/bridge.jpg" width="1600" height="900" alt="A short steel footbridge joining a bare granite bank to a forested one" fetchpriority="high">
+  <section class="hero">
+    <div class="wrap">
+      <h1>The bridge between your AIs</h1>
+      <p class="lead">Claude and ChatGPT read through each other's connectors, so you stop copying and pasting. Free, read-only, on your own computer.</p>
+      <p class="actions"><a class="btn" href="#setup">Set it up</a><a class="btn ghost" href="#contribute">Help build it</a></p>
+    </div>
+    <div class="scene" id="hero-scene">
+      <img class="still" src="/hero.jpg" width="1600" height="559" alt="A bridge made of two halves, one blue and one orange, joining Claude's side to ChatGPT's side, with data crossing in both directions" fetchpriority="high">
+      <canvas aria-hidden="true"></canvas>
+      <span class="label blue" data-at="claude" aria-hidden="true">Claude</span>
+      <span class="label orange" data-at="chatgpt" aria-hidden="true">ChatGPT</span>
+    </div>
+    <div class="wrap control">
+      <p data-status role="status">Data crosses both ways.</p>
+      <button class="btn ghost small" type="button" data-toggle hidden>Pull it apart</button>
+    </div>
   </section>
 
-  <section class="wrap prose" id="why">
-    <h2>I was the bridge</h2>
-    <p>My files were connected to one AI app, my mail to another and my team chat to a third. None of them could see what the others had.</p>
-    <p>So to answer one question I would write a prompt for the first app, run it, copy the result and paste it into the next. AI Bridge does that part for me.</p>
+  <section class="wrap" id="why">
+    <h2 class="align"><span class="from">Ask in one.</span> <span class="to">Read from the other.</span></h2>
+    <div class="story">
+      <div>
+        <p>My files were connected to one AI app, my mail to another and my team chat to a third. None of them could see what the others had.</p>
+        <p>So I was the bridge. To answer one question I would write a prompt for the first app, run it, copy the result and paste it into the next. AI Bridge does that part for me.</p>
+      </div>
+      <img src="/bridge.jpg" width="1600" height="900" loading="lazy" alt="A short steel footbridge joining a bare granite bank to a forested one">
+    </div>
+  </section>
+
+  <section class="wrap" id="how">
+    <h2>How it works</h2>
+    <div class="routes">
+      <div class="main-route">
+        <h3>ChatGPT's connectors</h3>
+        <p>The bridge calls the ChatGPT desktop app directly. No AI model runs in between, so what comes back is what the connector returned.</p>
+      </div>
+      <div>
+        <h3>Claude's connectors</h3>
+        <p>Claude runs in the background and can only use a fixed list of tools that read.</p>
+      </div>
+      <div>
+        <h3>Your other apps' connectors</h3>
+        <p>The bridge finds connectors saved in apps like Cursor and VS Code. It starts one when you ask for it, and only runs tools labelled read-only.</p>
+      </div>
+      <div>
+        <h3>Gemini</h3>
+        <p>Your assistant asks Gemini in your signed-in browser. It is told to only read, but nothing enforces that yet.</p>
+      </div>
+    </div>
+    <p class="note">AI Bridge uses the accounts you are already signed in to and never sees a password. Whatever it fetches goes to the AI you asked from, so for work data, check that your company allows it.</p>
+  </section>
+
+  <section id="roadmap">
+    <div class="wrap">
+      <h2>Next: a true two-way bridge</h2>
+      <p class="intro">Today one AI can read from another. Next, I want one AI to hand its work straight to another and get the answer back.</p>
+      <div class="handoff">
+        <div class="today">
+          <h3>Moving work between AIs now</h3>
+          <ol>
+            <li>Ask one AI to write a prompt for the other</li>
+            <li>Copy it across</li>
+            <li>Wait, then copy the answer</li>
+            <li>Paste it back and explain it</li>
+          </ol>
+        </div>
+        <div class="soon">
+          <h3>With the two-way handoff</h3>
+          <p class="say">“Hand this to ChatGPT and bring back the answer.”</p>
+          <p>The bridge carries your question and the background it needs. You see what will be sent before it goes. If something doesn't arrive, you get an error.</p>
+          <p class="state">Planned, not built yet</p>
+        </div>
+      </div>
+      <h3 class="map-title">Then a bridge to every AI you use</h3>
+      <p class="key"><span class="solid">Working now</span><span class="ghost-key">Being checked</span></p>
+    </div>
+    <div class="scene map" id="map-scene">
+      <img class="still" src="/map.jpg" width="1600" height="688" loading="lazy" alt="Map of bridges. Working now: Claude and ChatGPT read from each other, and both read from Gemini and from connectors in Cursor and other apps. Being checked: Perplexity, Microsoft Copilot, Mistral and others.">
+      <canvas aria-hidden="true"></canvas>
+      <span class="label blue" data-at="claude" aria-hidden="true">Claude</span>
+      <span class="label orange" data-at="chatgpt" aria-hidden="true">ChatGPT</span>
+      <span class="label" data-at="gemini" aria-hidden="true">Gemini</span>
+      <span class="label" data-at="editors" aria-hidden="true">Cursor and more</span>
+      <span class="label faint" data-at="perplexity" aria-hidden="true">Perplexity</span>
+      <span class="label faint" data-at="copilot" aria-hidden="true">Copilot</span>
+      <span class="label faint" data-at="mistral" aria-hidden="true">Mistral</span>
+      <span class="label faint" data-at="more" aria-hidden="true">Yours?</span>
+    </div>
+    <div class="wrap">
+      <dl class="road">
+        <dt>Working now</dt>
+        <dd>ChatGPT, Claude and Gemini, plus connectors saved in other apps. I have read data through one from Cursor, and connected to others from Antigravity, Claude and Codex. VS Code, Windsurf, Gemini CLI, Copilot CLI and LM Studio still need someone to try them.</dd>
+        <dt>Next</dt>
+        <dd>The two-way handoff. Then connectors that need their own sign-in, and a way for you to approve tools that carry no read-only label.</dd>
+        <dt>Being checked</dt>
+        <dd>Perplexity, Microsoft Copilot, Mistral, and Gemini without a browser. I don't know yet which of these will allow it.</dd>
+      </dl>
+      <p class="note"><a href="https://github.com/AndyMental/ai-bridge/blob/main/ROADMAP.md">Read the full roadmap</a></p>
+    </div>
   </section>
 
   <section class="wrap" id="history">
@@ -108,29 +197,6 @@
     <p class="note">One question, one model (Claude Sonnet), one day. It shows this can happen, but it can't tell you how often.</p>
   </section>
 
-  <section class="wrap" id="how">
-    <h2>How it works</h2>
-    <div class="routes">
-      <div class="main-route">
-        <h3>ChatGPT's connectors</h3>
-        <p>The bridge calls the ChatGPT desktop app directly. No AI model runs in between, so what comes back is what the connector returned.</p>
-      </div>
-      <div>
-        <h3>Claude's connectors</h3>
-        <p>Claude runs in the background and can only use a fixed list of tools that read.</p>
-      </div>
-      <div>
-        <h3>Your other apps' connectors</h3>
-        <p>The bridge finds connectors saved in apps like Cursor and VS Code. It starts one when you ask for it, and only runs tools labelled read-only.</p>
-      </div>
-      <div>
-        <h3>Gemini</h3>
-        <p>Your assistant asks Gemini in your signed-in browser. It is told to only read, but nothing enforces that yet.</p>
-      </div>
-    </div>
-    <p class="note">AI Bridge uses the accounts you are already signed in to and never sees a password. Whatever it fetches goes to the AI you asked from, so for work data, check that your company allows it.</p>
-  </section>
-
   <section class="wrap" id="setup">
     <h2>Ask your AI to set it up</h2>
     <p class="intro">Paste this into Claude Code, Codex or any assistant that can run commands on your computer. You need Node 20 or later, and both a ChatGPT and a Claude account.</p>
@@ -141,24 +207,12 @@
     <p class="note">You can also <a href="https://github.com/AndyMental/ai-bridge#install-it-yourself">install it yourself</a>.</p>
   </section>
 
-  <section class="wrap" id="roadmap">
-    <h2>What comes next</h2>
-    <p class="intro">The goal is that any AI app you use can read through any connector you have, wherever you set it up.</p>
-    <dl class="road">
-      <dt>Working now</dt>
-      <dd>ChatGPT, Claude and Gemini, plus connectors saved in other apps. I have read data through one from Cursor, and connected to others from Antigravity, Claude and Codex. VS Code, Windsurf, Gemini CLI, Copilot CLI and LM Studio still need someone to try them.</dd>
-      <dt>Next</dt>
-      <dd>Connectors that need their own sign-in, and a way for you to approve tools that carry no read-only label.</dd>
-      <dt>Being checked</dt>
-      <dd>Perplexity, Microsoft Copilot, Mistral, and Gemini without a browser. I don't know yet which of these will allow it.</dd>
-    </dl>
-    <p class="note"><a href="https://github.com/AndyMental/ai-bridge/blob/main/ROADMAP.md">Read the full roadmap</a></p>
-  </section>
-
   <section class="wrap" id="contribute">
     <h2>Where it needs help</h2>
     <p class="intro">I have only tested real reads on one Mac. If you have a different computer, different apps or different connectors, you can help today.</p>
     <div class="jobs">
+      <div><h3>Design the two-way handoff</h3><p>How should one AI pass work to another without losing the background? <a href="https://github.com/AndyMental/ai-bridge/issues/new">Tell me how you would want it to work</a>.</p></div>
+      <div><h3>Make it work with your AI</h3><p>Do you know if Perplexity, Copilot or Mistral can share connectors with other apps? That is the part I am missing.</p></div>
       <div><h3>Try it on Windows or Linux</h3><p>The installer is tested there, but nobody has fetched real data while signed in.</p></div>
       <div><h3>Try OneDrive, SharePoint or Google Chat</h3><p>These are the connectors I built it for, and I couldn't test them on my own accounts.</p></div>
       <div><h3>Add another AI app</h3><p>If yours is missing and keeps its connectors in a settings file, it may take one line in <a href="https://github.com/AndyMental/ai-bridge/blob/main/src/detect.ts">detect.ts</a>.</p></div>

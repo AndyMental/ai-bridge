@@ -16,7 +16,7 @@ Leave out anything private: fetched content, account emails, sign-in codes and t
 
 - Real reads on Windows and Linux while signed in. Only the signed-out installer is tested there.
 - Reads from OneDrive, SharePoint and Google Chat.
-- Anything on the [roadmap](ROADMAP.md): sign-in for web connectors, approving unlabelled tools, and more AI apps.
+- Anything on the [roadmap](ROADMAP.md): the two-way handoff between AIs, sign-in for web connectors, approving unlabelled tools, and more AI apps.
 - Trying local connectors from VS Code, Windsurf, Gemini CLI, Copilot CLI or LM Studio.
 - More read tools for Claude's connectors, in `src/config.ts`.
 - A real read-only check for the Gemini route.
@@ -42,4 +42,4 @@ Three rules:
 
 ## Change the website
 
-The site is plain HTML and CSS in `site/`, with no build step. Open it with any local web server, for example `npx serve site`. Changes on `main` go live at https://use-ai-bridge.vercel.app.
+The site is plain HTML and CSS in `site/`, with no build step. Only the 3D scenes are bundled: edit `site-src/scene.js`, then run `npm install && npm run build` in `site-src` and commit the result. Open it with any local web server, for example `npx serve site`. Changes on `main` go live at https://use-ai-bridge.vercel.app.
