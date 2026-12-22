@@ -1,0 +1,35 @@
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install the real Codex and Claude command-line tools
+        run: npm install -g @openai/codex @anthropic-ai/claude-code
+      - name: Run the installer twice (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: ./install.sh && ./install.sh --register-only
+      - name: Run the installer twice (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File install.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          powershell -ExecutionPolicy Bypass -File install.ps1 --register-only
+          exit $LASTEXITCODE
+      - run: npm test
+      - name: Check the installed bridge, signed out
+        run: node scripts/check-install.mjs

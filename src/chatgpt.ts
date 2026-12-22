@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
+import type { Program } from './platform.js';
 import { appOf, ConnectorToolSchema, isReadOnly, type ConnectorTool } from './tools.js';
 
 const APPS = 'codex_apps';
@@ -55,7 +56,7 @@ export class ChatGpt {
   private idle?: NodeJS.Timeout;
   private catalog?: { at: number; tools: ConnectorTool[] };
 
-  constructor(private readonly bin: () => string, private readonly env: Record<string, string> = {}) {}
+  constructor(private readonly bin: () => Program, private readonly env: Record<string, string> = {}) {}
 
   async tools(): Promise<ConnectorTool[]> {
     if (this.catalog && Date.now() - this.catalog.at < CATALOG_MS) return this.catalog.tools;
@@ -124,7 +125,8 @@ export class ChatGpt {
   }
 
   private async start(): Promise<string> {
-    const child = spawn(this.bin(), ['app-server'], { stdio: 'pipe', cwd: tmpdir(), env: { ...process.env, ...this.env } });
+    const { file, pre } = this.bin();
+    const child = spawn(file, [...pre, 'app-server'], { stdio: 'pipe', windowsHide: true, cwd: tmpdir(), env: { ...process.env, ...this.env } });
     this.child = child;
     const died = (e: Error) => {
       if (this.child === child) this.reset(e);

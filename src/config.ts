@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
+import { claudeBundled, codexBundled, findOnPath, resolveProgram, type Program } from './platform.js';
 
 const reads = (connector: string, tools: string[]) => tools.map((t) => `mcp__claude_ai_${connector}__${t}`);
 
@@ -55,48 +56,18 @@ export function saveConfig(cfg: Config, path = CONFIG_PATH): void {
   writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`, { mode: 0o600 });
 }
 
-function firstExisting(candidates: (string | undefined)[], what: string): string {
-  const hit = candidates.find((c): c is string => !!c && existsSync(c));
-  if (!hit) throw new Error(`${what} not found on this computer. Set its path in ${CONFIG_PATH}.`);
-  return hit;
+function find(what: string, npmPackage: string, candidates: (string | undefined)[]): Program {
+  for (const c of candidates) {
+    const program = c ? resolveProgram(c, npmPackage) : undefined;
+    if (program) return program;
+  }
+  throw new Error(`${what} not found on this computer. Install it, or set its path in ${CONFIG_PATH}.`);
 }
 
-// Desktop apps start MCP servers with a minimal PATH, so well-known locations are checked too.
-const onPath = (bin: string) => (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((d) => join(d, bin));
+export const findCodex = (cfg: Config): Program =>
+  find('The ChatGPT app or Codex command-line tool', '@openai/codex',
+    [cfg.codexBin, ...codexBundled(), ...findOnPath('codex')]);
 
-export function findCodex(cfg: Config): string {
-  const apps = ['/Applications', join(homedir(), 'Applications')];
-  return firstExisting(
-    [
-      cfg.codexBin,
-      ...apps.map((a) => join(a, 'ChatGPT.app/Contents/Resources/codex-cli/bin/codex')),
-      ...apps.map((a) => join(a, 'Codex.app/Contents/Resources/codex')),
-      ...onPath('codex'),
-      '/opt/homebrew/bin/codex',
-      '/usr/local/bin/codex',
-    ],
-    'The ChatGPT app (or Codex CLI)',
-  );
-}
-
-export function findClaude(cfg: Config): string {
-  // Claude Desktop keeps its own copy of the CLI, one folder per version.
-  const bundled = join(homedir(), 'Library/Application Support/Claude/claude-code');
-  const versions = existsSync(bundled)
-    ? readdirSync(bundled).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
-    : [];
-  return firstExisting(
-    [
-      cfg.claudeBin,
-      join(homedir(), '.local/bin/claude'),
-      ...onPath('claude'),
-      '/opt/homebrew/bin/claude',
-      '/usr/local/bin/claude',
-      ...versions.flatMap((v) => [
-        join(bundled, v, 'claude.app/Contents/MacOS/claude'),
-        join(bundled, v, 'claude'),
-      ]),
-    ],
-    'The Claude Code CLI',
-  );
-}
+export const findClaude = (cfg: Config): Program =>
+  find('The Claude Code command-line tool', '@anthropic-ai/claude-code',
+    [cfg.claudeBin, ...findOnPath('claude'), ...claudeBundled()]);

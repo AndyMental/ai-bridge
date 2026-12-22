@@ -2,14 +2,15 @@
 import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import { z } from 'zod';
 import { accountHome, DEFAULT_ACCOUNT, listAccounts, makeAccount, type Account, type App } from './accounts.js';
 import { ChatGpt } from './chatgpt.js';
 import { AccountEntrySchema, findClaude, findCodex, loadConfig, saveConfig } from './config.js';
 import { detect } from './detect.js';
+import { openCommand } from './platform.js';
 import { LABEL, planSteps, type Machine, type Step } from './plan.js';
+import { register } from './register.js';
 import { accountStatus } from './status.js';
 
 const APPS = {
@@ -66,7 +67,8 @@ async function ask(question: string): Promise<string> {
 /** Sign-ins happen in the user's browser; this tool never sees the password. */
 function signIn(app: App, account: string): void {
   const env = { ...process.env, ...makeAccount(app, account).env };
-  const res = spawnSync(APPS[app].find(loadConfig()), [...APPS[app].login], { stdio: 'inherit', env });
+  const { file, pre } = APPS[app].find(loadConfig());
+  const res = spawnSync(file, [...pre, ...APPS[app].login], { stdio: 'inherit', env });
   if (res.status !== 0) throw new Error('Sign-in did not finish.');
 }
 
@@ -87,20 +89,16 @@ async function run(step: Step): Promise<boolean> {
     case 'install': {
       const { pkg, url } = APPS[step.app];
       if (!/^y/.test(await ask(`This installs the official npm package ${pkg}. The desktop app is at ${url}. Install the package? [y/N] `))) return false;
-      if (spawnSync('npm', ['install', '-g', pkg], { stdio: 'inherit' }).status !== 0) throw new Error('The install did not finish.');
+      if (spawnSync(`npm install -g ${pkg}`, { stdio: 'inherit', shell: true }).status !== 0) throw new Error('The install did not finish.');
       return true;
     }
     case 'signin': signIn(step.app, step.account); return true;
-    case 'register': {
-      const script = fileURLToPath(new URL('../install.sh', import.meta.url));
-      if (spawnSync(script, ['--register-only'], { stdio: 'inherit' }).status !== 0) throw new Error('install.sh did not finish.');
-      return true;
-    }
+    case 'register': register(); return true;
     case 'reconnect':
       console.log(`Open ${LABEL[step.app]} > Settings > Connectors and reconnect them there. Then run setup again.`);
       return false;
     case 'gemini':
-      spawnSync('open', ['https://gemini.google.com/app']);
+      if (spawnSync(...openCommand('https://gemini.google.com/app'), { stdio: 'ignore' }).status !== 0) console.log('Open https://gemini.google.com/app in your browser.');
       console.log('Check the account at the bottom left. To use a work account, switch to it there.');
       return false;
     case 'add': add(step.app, await ask('Short name for it, e.g. work: ')); return true;
@@ -157,9 +155,10 @@ try {
     console.log(JSON.stringify({ ready: fixes.length === 0, needed: fixes, optional: extras, ...machine }, null, 2));
   } else if (cmd === 'doctor') show(await scan());
   else if (cmd === 'signin') signIn(AccountEntrySchema.shape.app.parse(rest[0]), DEFAULT_ACCOUNT);
+  else if (cmd === 'register') register();
   else if (cmd === 'setup') await setup();
   else if (cmd === 'add') add(rest[0], rest[1]);
-  else console.log('Usage: npm run gateway -- doctor [--json] | setup | signin <chatgpt|claude> | add <chatgpt|claude> <name>');
+  else console.log('Usage: npm run gateway -- doctor [--json] | setup | register | signin <chatgpt|claude> | add <chatgpt|claude> <name>');
 } catch (e) {
   console.error(explain(e));
   process.exitCode = 1;

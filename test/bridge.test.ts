@@ -8,6 +8,8 @@ import { describeUsage } from '../src/chatgpt.js';
 import { buildArgs, parseConnectors, parseStream } from '../src/claude.js';
 import { DEFAULT_CLAUDE_TOOLS, parseConfig } from '../src/config.js';
 import { detect, serverNames } from '../src/detect.js';
+import { appData, installedApps, openCommand, resolveProgram } from '../src/platform.js';
+import { withTimeout } from '../src/register.js';
 import { planSteps } from '../src/plan.js';
 import { findTools, isReadOnly, wrapResult, type ConnectorTool } from '../src/tools.js';
 
@@ -76,7 +78,7 @@ describe('accounts', () => {
   const list = listAccounts(parseConfig({ accounts: [{ app: 'chatgpt', name: 'work' }] }));
   it('keeps the default sign-in untouched and isolates extra ones', () => {
     expect(pickAccount(list, 'chatgpt').env).toEqual({});
-    expect(pickAccount(list, 'chatgpt', 'work').env.CODEX_HOME).toMatch(/accounts\/chatgpt-work$/);
+    expect(pickAccount(list, 'chatgpt', 'work').env.CODEX_HOME).toMatch(/accounts[\\/]chatgpt-work$/);
     expect(() => pickAccount(list, 'claude', 'work')).toThrow('Available: default');
   });
   it('recognises the calling app and pulls only from the others', () => {
@@ -102,7 +104,7 @@ describe('detection', () => {
     const apps = join(home, 'apps');
     for (const d of ['apps/Cursor.app', 'apps/Google Chrome.app', '.cursor']) mkdirSync(join(home, d), { recursive: true });
     writeFileSync(join(home, '.cursor/mcp.json'), JSON.stringify({ mcpServers: { linear: { env: { KEY: 'secret-value' } } } }));
-    const found = detect(home, '', [apps]);
+    const found = detect({ os: 'darwin', home, env: {} }, [apps]);
     expect(found.find((f) => f.name === 'Cursor')?.mcpServers).toEqual(['linear']);
     expect(found.map((f) => f.name)).toContain('Gemini website');
     expect(found.map((f) => f.name)).not.toContain('Windsurf');
@@ -138,5 +140,42 @@ describe('smart setup', () => {
     expect(plan.fixes).toEqual([]);
     expect(plan.extras.map((s) => s.kind)).toEqual(['reconnect', 'gemini', 'add', 'add']);
     expect(plan.extras[0]?.text).toContain('Foo (needs authentication)');
+  });
+});
+
+describe('other systems', () => {
+  const temp = () => mkdtempSync(join(tmpdir(), 'ai-bridge-'));
+  it('finds apps on Windows and Linux', () => {
+    const win = temp();
+    mkdirSync(join(win, 'Google'));
+    writeFileSync(join(win, 'Google', 'Google Chrome.lnk'), '');
+    const local = temp();
+    mkdirSync(join(local, 'Packages', 'OpenAI.Codex_abc'), { recursive: true });
+    expect(installedApps({ os: 'win32', home: win, env: { LOCALAPPDATA: local } }, [win])).toEqual(['Google Chrome', 'ChatGPT']);
+    const linux = temp();
+    writeFileSync(join(linux, 'x.desktop'), '[Desktop Entry]\nName=Cursor\nExec=cursor');
+    expect(installedApps({ os: 'linux', home: linux, env: {} }, [linux])).toEqual(['Cursor']);
+  });
+  it('uses each system\'s settings folder and URL opener', () => {
+    expect(appData({ os: 'win32', home: 'h', env: { APPDATA: 'R' } })).toBe('R');
+    expect(appData({ os: 'linux', home: 'h', env: {} })).toBe(join('h', '.config'));
+    expect(openCommand('u', 'win32')[0]).toBe('rundll32');
+  });
+  it('turns npm .cmd launchers and .js files into something that starts without a shell', () => {
+    const dir = temp();
+    const pkg = join(dir, 'node_modules', '@openai', 'codex');
+    mkdirSync(join(pkg, 'bin'), { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ bin: { codex: 'bin/codex.js' } }));
+    writeFileSync(join(pkg, 'bin', 'codex.js'), '');
+    writeFileSync(join(dir, 'codex.cmd'), '');
+    const p = resolveProgram(join(dir, 'codex.cmd'), '@openai/codex');
+    expect(p?.file).toBe(process.execPath);
+    expect(p?.pre[0]).toMatch(/codex\.js$/);
+    expect(resolveProgram(join(dir, 'other.cmd'), '@openai/missing')).toBeUndefined();
+  });
+  it('adds the tool timeout once, with either line ending', () => {
+    const out = withTimeout('[a]\r\nx = 1\r\n[mcp_servers.ai-bridge]\r\ncommand = "n"\r\n[b]\r\n');
+    expect(out.match(/tool_timeout_sec/g)).toHaveLength(1);
+    expect(withTimeout(out)).toBe(out);
   });
 });
