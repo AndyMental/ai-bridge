@@ -2,7 +2,7 @@
   "name": "ai-bridge",
   "version": "0.1.0",
   "private": true,
-  "description": "Let Claude and ChatGPT read data through each other's connectors, on your own Mac.",
+  "description": "Let Claude and ChatGPT read data through each other's connectors, on your own computer.",
   "license": "MIT",
   "repository": "github:AndyMental/ai-bridge",
   "type": "module",

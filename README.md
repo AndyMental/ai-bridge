@@ -12,21 +12,28 @@ It reuses the sign-ins of the installed apps. The bridge itself never sees a pas
 
 ## Have your AI set it up
 
-Paste this into Claude Code, Codex or any assistant that can run commands on your Mac:
+Paste this into Claude Code, Codex or any assistant that can run commands on your computer:
 
-> Set up https://github.com/AndyMental/ai-bridge on this Mac for me. Read AGENTS.md in the repo first and follow it. Ask me before installing anything else, and tell me when I need to sign in.
+> Set up https://github.com/AndyMental/ai-bridge on this computer for me. Read AGENTS.md in the repo first and follow it. Ask me before installing anything else, and tell me when I need to sign in.
 
 ## Install it yourself
 
-Needs macOS, Node 20+, and ChatGPT and Claude accounts, ideally with both desktop apps installed. Gemini is optional. The data sources you want must already be connected inside those apps.
+Works on macOS, Windows and Linux. Needs Node 20+, and ChatGPT and Claude accounts, ideally with both desktop apps installed. Gemini is optional. The data sources you want must already be connected inside those apps.
 
     git clone https://github.com/AndyMental/ai-bridge.git
     cd ai-bridge
+
+Then on macOS or Linux:
+
     ./install.sh
 
-That is the only command. It finds Node, detects the AI tools on the computer, turns the bridge on in the ones it supports, and walks through anything missing, such as a sign-in. Keep the folder: the apps run the bridge from it. To update, run `git pull` and `./install.sh` again. Restart both apps afterwards, then ask normally, or say "use the bridge". `npm run smoke` runs a live check.
+On Windows, in PowerShell:
 
-For the Claude Desktop **chat** tab, add this under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json`:
+    powershell -ExecutionPolicy Bypass -File install.ps1
+
+That is the only command. It finds Node, detects the AI tools on the computer, turns the bridge on in the ones it supports, and walks through anything missing, such as a sign-in. Keep the folder: the apps run the bridge from it. To update, run `git pull` and the installer again. Restart both apps afterwards, then ask normally, or say "use the bridge". `npm run smoke` runs a live check.
+
+For the Claude Desktop **chat** tab, add this under `mcpServers` in Claude Desktop's config file (Settings > Developer > Edit Config):
 
     "ai-bridge": { "command": "/full/path/to/node", "args": ["/full/path/to/ai-bridge/dist/server.js"] }
 
@@ -39,7 +46,7 @@ For the Claude Desktop **chat** tab, add this under `mcpServers` in `~/Library/A
 
 `setup` and `doctor` also detect the AI apps, command-line tools and local MCP servers on the computer. The list is in `src/detect.ts`; add a line to recognise another tool.
 
-Each extra account gets its own folder in `~/.config/ai-bridge/accounts`, so it never mixes with the desktop app's sign-in. The command-line tools keep their own sign-in tokens there or in the macOS keychain. In the browser window, pick the right account before approving.
+Each extra account gets its own folder in `~/.config/ai-bridge/accounts`, so it never mixes with the desktop app's sign-in. The command-line tools keep their own sign-in tokens there or in the system's keychain. In the browser window, pick the right account before approving.
 
 The bridge recognises which app called it and offers only the other accounts. Accounts are chosen by where the data lives, not rotated to get past usage limits.
 
@@ -53,6 +60,12 @@ The bridge recognises which app called it and offers only the other accounts. Ac
 2. In Claude: Settings > Connectors > Add custom connector. Name `Google Chat`, URL `https://chatmcp.googleapis.com/mcp/v1`, and the client ID and secret under Advanced settings.
 
 The read tools for that name are already on the list. A Workspace admin may have to approve the client. Details: [Google's guide](https://developers.google.com/workspace/chat/api/guides/configure-mcp-server).
+
+## Windows and Linux notes
+
+- **Windows:** programs outside the ChatGPT Store app can't start the copy of Codex inside it. The installer offers the official Codex command-line tool instead, which shares the same `.codex` folder.
+- **WSL:** counts as a separate Linux computer. Install the bridge on the side where your AI apps run.
+- Every change is tested on GitHub's Windows, Linux and macOS computers, signed out. Signed-in use has been tested on macOS only.
 
 ## Limits
 

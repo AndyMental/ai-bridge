@@ -3,8 +3,8 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, symlinkSy
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findClaude, findCodex, loadConfig } from './config.js';
-import type { Program } from './platform.js';
+import { findClaude, findCodex, loadConfig, saveConfig } from './config.js';
+import { findOnPath, type Program } from './platform.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SERVER = join(ROOT, 'dist', 'server.js');
@@ -40,7 +40,10 @@ function must(p: Program, args: string[], what: string): void {
 
 /** Turns the bridge on in every supported app found on this computer. Safe to repeat. */
 export function register(): void {
-  const cfg = loadConfig();
+  const saved = loadConfig();
+  const seen = ['codex', 'claude'].flatMap((n) => findOnPath(n)).map((f) => dirname(f));
+  const cfg = { ...saved, searchDirs: [...new Set([...seen, ...saved.searchDirs])].filter((d) => existsSync(d)) };
+  saveConfig(cfg);
   linkSkill();
   const claude = attempt(() => findClaude(cfg));
   if (claude) {

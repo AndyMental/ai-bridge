@@ -8,7 +8,7 @@ import { describeUsage } from '../src/chatgpt.js';
 import { buildArgs, parseConnectors, parseStream } from '../src/claude.js';
 import { DEFAULT_CLAUDE_TOOLS, parseConfig } from '../src/config.js';
 import { detect, serverNames } from '../src/detect.js';
-import { appData, installedApps, openCommand, resolveProgram } from '../src/platform.js';
+import { appData, findOnPath, installedApps, openCommand, resolveProgram } from '../src/platform.js';
 import { withTimeout } from '../src/register.js';
 import { planSteps } from '../src/plan.js';
 import { findTools, isReadOnly, wrapResult, type ConnectorTool } from '../src/tools.js';
@@ -155,6 +155,13 @@ describe('other systems', () => {
     const linux = temp();
     writeFileSync(join(linux, 'x.desktop'), '[Desktop Entry]\nName=Cursor\nExec=cursor');
     expect(installedApps({ os: 'linux', home: linux, env: {} }, [linux])).toEqual(['Cursor']);
+  });
+  it('finds a tool in a folder the installer remembered', () => {
+    const dir = temp();
+    writeFileSync(join(dir, 'odd-tool.cmd'), '');
+    const m = { os: 'win32' as const, home: dir, env: {} };
+    expect(findOnPath('odd-tool', m)).toEqual([]);
+    expect(findOnPath('odd-tool', m, [dir])).toEqual([join(dir, 'odd-tool.cmd')]);
   });
   it('uses each system\'s settings folder and URL opener', () => {
     expect(appData({ os: 'win32', home: 'h', env: { APPDATA: 'R' } })).toBe('R');

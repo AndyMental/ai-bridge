@@ -38,9 +38,9 @@ function binDirs(m: Machine): string[] {
   return [...new Set([...path, ...usual, dirname(process.execPath)])];
 }
 
-export function findOnPath(name: string, m = thisMachine()): string[] {
+export function findOnPath(name: string, m = thisMachine(), extraDirs: string[] = []): string[] {
   const names = m.os === 'win32' ? [`${name}.exe`, `${name}.cmd`] : [name];
-  return binDirs(m).flatMap((d) => names.map((n) => join(d, n))).filter((f) => existsSync(f));
+  return [...binDirs(m), ...extraDirs].flatMap((d) => names.map((n) => join(d, n))).filter((f) => existsSync(f));
 }
 
 export function claudeBundled(m = thisMachine()): string[] {

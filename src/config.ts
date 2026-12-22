@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { claudeBundled, codexBundled, findOnPath, resolveProgram, type Program } from './platform.js';
+import { claudeBundled, codexBundled, findOnPath, resolveProgram, thisMachine, type Program } from './platform.js';
 
 const reads = (connector: string, tools: string[]) => tools.map((t) => `mcp__claude_ai_${connector}__${t}`);
 
@@ -30,6 +30,8 @@ const ConfigSchema = z
   .object({
     codexBin: z.string().optional(),
     claudeBin: z.string().optional(),
+    /** Folders where the installer saw the command-line tools. Apps start the bridge with a shorter PATH. */
+    searchDirs: z.array(z.string()).default([]),
     claudeModel: z.string().default('sonnet'),
     /** Extra READ tools headless Claude may use, e.g. "mcp__claude_ai_Slack__search". No wildcards. */
     extraClaudeTools: z
@@ -66,8 +68,8 @@ function find(what: string, npmPackage: string, candidates: (string | undefined)
 
 export const findCodex = (cfg: Config): Program =>
   find('The ChatGPT app or Codex command-line tool', '@openai/codex',
-    [cfg.codexBin, ...codexBundled(), ...findOnPath('codex')]);
+    [cfg.codexBin, ...codexBundled(), ...findOnPath('codex', thisMachine(), cfg.searchDirs)]);
 
 export const findClaude = (cfg: Config): Program =>
   find('The Claude Code command-line tool', '@anthropic-ai/claude-code',
-    [cfg.claudeBin, ...findOnPath('claude'), ...claudeBundled()]);
+    [cfg.claudeBin, ...findOnPath('claude', thisMachine(), cfg.searchDirs), ...claudeBundled()]);
