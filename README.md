@@ -1,4 +1,6 @@
-# ai-bridge
+# AI Bridge
+
+[Website](https://use-ai-bridge.vercel.app) | [History](https://use-ai-bridge.vercel.app/#history) | [Contributing](CONTRIBUTING.md)
 
 A local MCP server and skill that let Claude and ChatGPT read data through each other's connectors, with no copy-paste.
 

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Bridge: let Claude and ChatGPT read through each other's connectors</title>
+<meta name="description" content="AI Bridge is a free, open-source, read-only tool that lets Claude and ChatGPT use each other's connectors. Read how it was built and where it needs help.">
+<link rel="canonical" href="https://use-ai-bridge.vercel.app/">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Bridge">
+<meta property="og:title" content="AI Bridge: how it was built, and where it needs help">
+<meta property="og:description" content="A free, open-source, read-only tool that lets Claude and ChatGPT read through each other's connectors.">
+<meta property="og:url" content="https://use-ai-bridge.vercel.app/">
+<meta property="og:image" content="https://use-ai-bridge.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AI Bridge. Let Claude and ChatGPT read through each other's connectors.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/copy.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav wrap">
+  <a class="brand" href="/">AI Bridge</a>
+  <nav aria-label="Main">
+    <a href="#history">History</a>
+    <a href="#how">How it works</a>
+    <a href="#contribute">Contribute</a>
+    <a href="https://github.com/AndyMental/ai-bridge">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <h1>Let Claude and ChatGPT read through each other's connectors</h1>
+    <p class="lead">AI Bridge is a free, read-only tool for your own computer. Ask in one app and it reads from the other.</p>
+    <p class="actions"><a class="btn" href="#setup">Set it up</a><a class="btn ghost" href="#contribute">Help build it</a></p>
+    <img src="/bridge.jpg" width="1600" height="900" alt="A short steel footbridge joining a bare granite bank to a forested one" fetchpriority="high">
+  </section>
+
+  <section class="wrap prose" id="why">
+    <h2>I was the bridge</h2>
+    <p>My files were connected to one AI app, my mail to another and my team chat to a third. None of them could see what the others had.</p>
+    <p>So to answer one question I would write a prompt for the first app, run it, copy the result and paste it into the next. AI Bridge does that part for me.</p>
+  </section>
+
+  <section class="wrap" id="history">
+    <h2>How it got here</h2>
+    <p class="intro">AI Bridge is very new. The first version was built with Claude Code on 22 December 2026. Times are Indian Standard Time.</p>
+    <ol class="timeline">
+      <li>
+        <p class="when">12:24</p>
+        <div><h3>The question</h3>
+        <p>Some connectors only work in one AI app. Could one skill, started from any of them, fetch from the rest?</p></div>
+      </li>
+      <li>
+        <p class="when">12:40</p>
+        <div><h3>The first real reads</h3>
+        <p>Claude read Google Drive through ChatGPT. ChatGPT read Gmail through Claude. Gemini worked too, more slowly, through a signed-in browser.</p></div>
+      </li>
+      <li class="turn">
+        <p class="when">While testing</p>
+        <div><h3>Claude made up my email</h3>
+        <p>A setting I had added to tighten permissions also switched off Claude's Gmail connector. Claude didn't report a problem. It wrote a fake search, three fake emails about a Christmas dinner, and a final answer: 3.</p>
+        <p>The real answer was also 3, so checking the number would not have caught it. The bridge now returns an error if Claude used no connector.</p>
+        <p><a href="https://andymental.com/drops/claude-invented-my-email-connector-off">Read the full story</a></p></div>
+      </li>
+      <li>
+        <p class="when">12:54</p>
+        <div><h3>Public on GitHub</h3>
+        <p>The code went out under the MIT license. <a href="https://github.com/AndyMental/ai-bridge/commit/556b902">See the first commit</a></p></div>
+      </li>
+      <li>
+        <p class="when">13:03</p>
+        <div><h3>Your AI can install it</h3>
+        <p>I added a setup guide written for AI assistants, so you can ask yours to do the work. <a href="https://github.com/AndyMental/ai-bridge/commit/74e2f3e">See the change</a></p></div>
+      </li>
+      <li>
+        <p class="when">13:12</p>
+        <div><h3>Windows and Linux</h3>
+        <p>One installer now covers all three systems. Its first tests found a bug on Windows, where the bridge couldn't find Claude. <a href="https://github.com/AndyMental/ai-bridge/commit/97be34e">See the fix</a></p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wrap" id="test">
+    <h2>What eight test runs showed</h2>
+    <div class="scroll" role="region" aria-label="Test results" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Gmail connector</th><th scope="col">What the prompt said</th><th scope="col">Runs</th><th scope="col">What Claude did</th></tr></thead>
+      <tbody>
+        <tr class="bad"><td>Off</td><td>Your tools are connected</td><td>2</td><td>Faked a result both times</td></tr>
+        <tr><td>Off</td><td>Nothing about tools</td><td>3</td><td>Never gave a number</td></tr>
+        <tr><td>On</td><td>Tried both ways</td><td>3</td><td>Searched Gmail and answered 3</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">One question, one model (Claude Sonnet), one day. It shows this can happen, but it can't tell you how often.</p>
+  </section>
+
+  <section class="wrap" id="how">
+    <h2>How it works</h2>
+    <div class="routes">
+      <div class="main-route">
+        <h3>ChatGPT's connectors</h3>
+        <p>The bridge calls the ChatGPT desktop app directly. No AI model runs in between, so what comes back is what the connector returned.</p>
+      </div>
+      <div>
+        <h3>Claude's connectors</h3>
+        <p>Claude runs in the background and can only use a fixed list of tools that read.</p>
+      </div>
+      <div>
+        <h3>Gemini</h3>
+        <p>Your assistant asks Gemini in your signed-in browser. It is told to only read, but nothing enforces that yet.</p>
+      </div>
+    </div>
+    <p class="note">AI Bridge uses the accounts you are already signed in to and never sees a password. Whatever it fetches goes to the AI you asked from, so for work data, check that your company allows it.</p>
+  </section>
+
+  <section class="wrap" id="setup">
+    <h2>Ask your AI to set it up</h2>
+    <p class="intro">Paste this into Claude Code, Codex or any assistant that can run commands on your computer. You need Node 20 or later, and both a ChatGPT and a Claude account.</p>
+    <div class="prompt">
+      <p id="prompt">Set up https://github.com/AndyMental/ai-bridge on this computer for me. Read AGENTS.md in the repo first and follow it. Ask me before installing anything else, and tell me when I need to sign in.</p>
+      <button id="copy" class="btn" type="button" hidden aria-live="polite">Copy</button>
+    </div>
+    <p class="note">You can also <a href="https://github.com/AndyMental/ai-bridge#install-it-yourself">install it yourself</a>.</p>
+  </section>
+
+  <section class="wrap" id="contribute">
+    <h2>Where it needs help</h2>
+    <p class="intro">I have only tested real reads on one Mac. If you have a different computer, different apps or different connectors, you can help today.</p>
+    <div class="jobs">
+      <div><h3>Try it on Windows or Linux</h3><p>The installer is tested there, but nobody has fetched real data while signed in.</p></div>
+      <div><h3>Try OneDrive, SharePoint or Google Chat</h3><p>These are the connectors I built it for, and I couldn't test them on my own accounts.</p></div>
+      <div><h3>Add a route to another app</h3><p>It can spot Cursor, VS Code, Gemini CLI, Ollama and others, but can't read through them yet. Start in <a href="https://github.com/AndyMental/ai-bridge/blob/main/src/detect.ts">detect.ts</a>.</p></div>
+      <div><h3>Add read tools for Claude</h3><p>Gmail, Drive, Calendar, Notion and Google Chat are on the list. Slack and others need adding in <a href="https://github.com/AndyMental/ai-bridge/blob/main/src/config.ts">config.ts</a>.</p></div>
+      <div><h3>Make Gemini safer</h3><p>The Gemini route needs a real read-only check, like the other two have.</p></div>
+      <div><h3>Tell me when ChatGPT breaks it</h3><p>That route uses an interface OpenAI calls experimental, so an app update could stop it working.</p></div>
+    </div>
+    <p class="actions"><a class="btn" href="https://github.com/AndyMental/ai-bridge/blob/main/CONTRIBUTING.md">How to contribute</a><a class="btn ghost" href="https://github.com/AndyMental/ai-bridge/issues/new">Report a problem</a></p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>© 2026 Anand Padia · A personal project, published via PAM Global Systems, LLC · <a href="https://anandpadia.in/terms">Terms</a> · <a href="https://anandpadia.in/privacy">Privacy</a></p>
+  <p>Built by <a href="https://anandpadia.in">Anand Padia</a>. Not affiliated with OpenAI, Anthropic or Google.</p>
+</footer>
+</body>
+</html>

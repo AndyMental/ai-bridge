@@ -1,4 +1,4 @@
-# ai-bridge: guide for AI assistants
+# AI Bridge: guide for AI assistants
 
 You are probably here because someone asked you to set this up. Follow "Set it up". If you are changing the code, see "Work on the code".
 
@@ -100,6 +100,7 @@ If `codex` is not found on macOS, use `/Applications/ChatGPT.app/Contents/Resour
 - When testing the installer, set `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to temporary folders. The skill links are always made in the real home folder, so re-run it from the real clone afterwards.
 - `npm run build`, `npm test`, `npm run smoke` (live, read-only). Tests need a build first.
 - `src/server.ts` tools · `src/chatgpt.ts` app-server client · `src/claude.ts` headless Claude · `src/gate.ts` hook that blocks unlisted tools · `src/platform.ts` everything that differs per system · `src/register.ts` turning the bridge on · `src/detect.ts` known AI tools · `src/plan.ts` setup steps · `src/cli.ts` commands.
+- `site/` is the website (plain HTML, no build). Pushing to `main` puts it live. Vercel settings stay in the ignored `.vercel` folder; never commit them or any token.
 - To recognise another AI tool, add a line to `KNOWN` in `src/detect.ts`.
 - Keep it read-only, never print fetched content in tests, and return an error rather than an answer that no connector backed.
 - TypeScript strict, zod at every boundary. Commits: `type(scope): description`.
