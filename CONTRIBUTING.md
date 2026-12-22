@@ -16,7 +16,7 @@ Leave out anything private: fetched content, account emails, sign-in codes and t
 
 - Real reads on Windows and Linux while signed in. Only the signed-out installer is tested there.
 - Reads from OneDrive, SharePoint and Google Chat.
-- Anything on the [roadmap](ROADMAP.md): the two-way handoff between AIs, sign-in for web connectors, approving unlabelled tools, and more AI apps.
+- Anything on the [roadmap](ROADMAP.md): follow-ups and files in the handoff between AIs, sign-in for web connectors, approving unlabelled tools, and more AI apps.
 - Trying local connectors from VS Code, Windsurf, Gemini CLI, Copilot CLI or LM Studio.
 - More read tools for Claude's connectors, in `src/config.ts`.
 - A real read-only check for the Gemini route.

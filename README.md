@@ -2,7 +2,7 @@
 
 [Website](https://use-ai-bridge.vercel.app) | [History](https://use-ai-bridge.vercel.app/#history) | [Roadmap](ROADMAP.md) | [Contributing](CONTRIBUTING.md)
 
-A local MCP server and skill that let Claude and ChatGPT read data through each other's connectors, with no copy-paste.
+A local MCP server and skill that let Claude and ChatGPT read data through each other's connectors, and hand work to each other, with no copy-paste.
 
 | You are in | You need | Route |
 |---|---|---|
@@ -47,6 +47,16 @@ For the Claude Desktop **chat** tab, add this under `mcpServers` in Claude Deskt
 
     "ai-bridge": { "command": "/full/path/to/node", "args": ["/full/path/to/ai-bridge/dist/server.js"] }
 
+## Hand work to the other AI
+
+Say "hand this to ChatGPT and bring back the answer", or the same with Claude. Your assistant writes up the task and the background it needs, and the answer comes back into the same chat.
+
+- **You see the text first.** If your app can show a prompt from the bridge, nothing goes until you accept it. If it can't, your assistant is told to show you the full text and wait for your yes.
+- **The other AI only answers.** Its tools, connectors, files and web access are switched off, and it can't see your chat.
+- **No half answers.** If the other AI stops early or tries to use a tool, you get an error.
+
+A handoff uses the other account's plan. It works between ChatGPT and Claude, not with Gemini yet.
+
 ## Accounts
 
     npm run gateway -- setup                 # the installer's check, any time: scans the computer, then offers only the steps it needs
@@ -88,10 +98,10 @@ The read tools for that name are already on the list. A Workspace admin may have
 
 ## Limits
 
-- Read-only. ChatGPT and local connector tools must be labelled read-only by their connector. Claude is held to an exact list by a hook.
+- Read-only towards your connected apps. ChatGPT and local connector tools must be labelled read-only by their connector. Claude is held to an exact list by a hook.
 - Fetched data is sent to the AI you are asking from. Check that this is allowed for work data.
 - Uses ChatGPT's `app-server`, which OpenAI marks experimental, so an app update can break it. `npm run smoke` shows it.
-- `claude_ask` uses your Claude plan's usage. `chatgpt_call` and `local_call` run no model.
+- `claude_ask` uses your Claude plan's usage. `chatgpt_call` and `local_call` run no model. `handoff` uses the plan of the AI you hand the task to.
 
 ## Settings (optional)
 

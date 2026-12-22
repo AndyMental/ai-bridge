@@ -11,6 +11,8 @@ const Event = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('result'),
+    subtype: z.string().nullish(),
+    stop_reason: z.string().nullish(),
     is_error: z.boolean().nullish(),
     result: z.string().nullish(),
     permission_denials: z.array(z.object({ tool_name: z.string() }).passthrough()).nullish(),
@@ -96,6 +98,43 @@ function run(bin: Program, args: string[], input: string, timeoutMs: number, ext
 
 export async function askClaude(bin: Program, model: string, allowed: string[], question: string, env: Env = {}): Promise<ClaudeAnswer> {
   return parseStream(await run(bin, buildArgs(model, allowed), question, 240_000, env));
+}
+
+/** For a handoff: an answer counts only if Claude finished it and used no tool on the way. */
+export function parseAnswer(stdout: string): string {
+  let answer: string | undefined;
+  for (const line of stdout.split('\n')) {
+    let json: unknown;
+    try { json = JSON.parse(line); } catch { continue; }
+    const ev = Event.safeParse(json);
+    if (!ev.success) continue;
+    if (ev.data.type === 'assistant') {
+      const tool = ev.data.message.content.find((c) => c.type.endsWith('tool_use'));
+      if (tool) throw new Error(`Claude tried to use a tool (${tool.name ?? 'unknown'}) instead of answering, so its answer was thrown away.`);
+      continue;
+    }
+    const { is_error, subtype, stop_reason, result } = ev.data;
+    if (is_error || (subtype && subtype !== 'success')) throw new Error(`Claude: ${(result ?? subtype ?? 'unknown error').slice(0, 2000)}`);
+    if (stop_reason && !['end_turn', 'stop_sequence'].includes(stop_reason)) throw new Error(`Claude stopped early (${stop_reason}), so there is no complete answer to return.`);
+    answer = result ?? '';
+  }
+  if (!answer?.trim()) throw new Error('Claude returned no answer');
+  return answer;
+}
+
+export function answerArgs(model: string, system: string): string[] {
+  return [
+    '-p', '--model', model,
+    '--tools', '', '--strict-mcp-config', // no built-in tools and no connectors
+    '--setting-sources', '', // and none of the person's own rules or hooks
+    '--permission-mode', 'dontAsk',
+    '--system-prompt', system,
+    '--no-session-persistence', '--output-format', 'stream-json', '--verbose',
+  ];
+}
+
+export async function answerWithoutTools(bin: Program, model: string, system: string, text: string, env: Env = {}): Promise<string> {
+  return parseAnswer(await run(bin, answerArgs(model, system), text, 240_000, env));
 }
 
 export function parseConnectors(listing: string): Record<string, string> {

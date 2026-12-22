@@ -32,7 +32,18 @@ const viaClaude = async (name, question, wantError) => {
   console.log(`${name}: ${r.err === wantError ? 'ok' : 'FAILED'} ${r.ms}ms\n  ${r.text.replaceAll('\n', '\n  ')}`);
   return r.err === wantError;
 };
+// This test client can't show a preview, so a handoff must come back as a draft first.
+const viaHandoff = async (to) => {
+  const draft = await call('handoff', { to, task: 'What is 17 times 23? Reply with only the number.' });
+  const id = /draft "(\w+)"/.exec(draft.text)?.[1];
+  const r = id ? await call('handoff_send', { draft: id }) : draft;
+  const ok = !!id && !r.err && /\b391\b/.test(r.text);
+  console.log(`handoff to ${to}: ${ok ? 'ok' : `FAILED ${r.text}`} ${r.ms}ms`);
+  return ok;
+};
 const checks = await Promise.all([
+  viaHandoff('chatgpt'),
+  viaHandoff('claude'),
   call('bridge_status').then((r) => (console.log(`bridge_status ${r.ms}ms\n${r.text}`), !r.err)),
   viaChatGpt(),
   call('chatgpt_call', { tool: 'gmail.send_email' }).then((r) => (console.log(`write refused: ${r.err}`), r.err)),

@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { callerFrom, listAccounts, pickAccount, reachable } from '../src/accounts.js';
-import { describeUsage } from '../src/chatgpt.js';
-import { buildArgs, parseConnectors, parseStream } from '../src/claude.js';
+import { ChatGpt, describeUsage } from '../src/chatgpt.js';
+import { answerArgs, buildArgs, parseAnswer, parseConnectors, parseStream } from '../src/claude.js';
 import { DEFAULT_CLAUDE_TOOLS, parseConfig } from '../src/config.js';
 import { detect, serverNames } from '../src/detect.js';
 import { appData, findOnPath, installedApps, openCommand, resolveProgram } from '../src/platform.js';
+import { answerOnlyArgs, Handoff, serversIn } from '../src/handoff.js';
 import { LocalConnectors, localServers, mergeServers, parseServers, runsCode } from '../src/local.js';
 import { withTimeout } from '../src/register.js';
 import { planSteps } from '../src/plan.js';
@@ -247,4 +248,93 @@ describe('local connectors', () => {
       await expect(local.tools('nope')).rejects.toThrow(/Available: fake, bad/);
     } finally { local.close(); }
   }, 30_000);
+});
+
+describe('handoff', () => {
+  const to = pickAccount(listAccounts(parseConfig({})), 'chatgpt');
+  const recorder = (answer = 'done') => {
+    const sent: string[] = [];
+    return { sent, handoff: new Handoff(async (_, text) => { sent.push(text); return answer; }) };
+  };
+  const draftId = (reply: string) => /draft "(\w+)"/.exec(reply)?.[1] ?? '';
+
+  it('shows exactly what it sends, and sends only after a yes', async () => {
+    const { sent, handoff } = recorder();
+    const shown: string[] = [];
+    const reply = await handoff.prepare(to, ' Review it ', 'The plan', async (m) => { shown.push(m); return 'yes'; });
+    expect(sent).toEqual(['Background:\nThe plan\n\nTask:\nReview it']);
+    expect(shown[0]).toBe(`Send this to ChatGPT?\n\n${sent[0]}`);
+    expect(reply).toContain('done');
+    await expect(handoff.prepare(to, 'x', undefined, async () => 'no')).rejects.toThrow('Nothing was sent');
+    expect(sent).toHaveLength(1);
+  });
+  it('falls back to a draft that works once', async () => {
+    const { sent, handoff } = recorder();
+    const reply = await handoff.prepare(to, 'Task text', undefined, async () => 'unseen');
+    expect(reply).toMatch(/^NOT SENT YET/);
+    expect(reply).toContain('---\nTask text\n---');
+    expect(sent).toEqual([]);
+    expect(await handoff.sendDraft(draftId(reply))).toContain('done');
+    await expect(handoff.sendDraft(draftId(reply))).rejects.toThrow('already used');
+    await expect(handoff.sendDraft('nope')).rejects.toThrow('Nothing was sent');
+    expect(sent).toEqual(['Task text']);
+  });
+  it('refuses oversized and empty text, and empty answers', async () => {
+    const { sent, handoff } = recorder(' ');
+    await expect(handoff.prepare(to, 'x'.repeat(100_001), undefined, async () => 'yes')).rejects.toThrow('limit');
+    await expect(handoff.prepare(to, '  ', undefined, async () => 'yes')).rejects.toThrow('empty');
+    expect(sent).toEqual([]);
+    await expect(handoff.prepare(to, 'x', undefined, async () => 'yes')).rejects.toThrow('empty answer');
+  });
+  it('switches off every connector and every known way to act', () => {
+    const args = answerOnlyArgs('apps  stable  true\ncode_mode_host  stable  true\npets  stable  true', ['ai-bridge']);
+    expect(args).toEqual(expect.arrayContaining(['features.apps=false', 'features.code_mode_host=false', 'mcp_servers.ai-bridge.enabled=false', 'agents.enabled=false']));
+    expect(args).not.toContain('features.shell_tool=false'); // this version does not know it
+    expect(() => answerOnlyArgs('', ['a.b'])).toThrow('Nothing was sent');
+    expect(serversIn('x = 1\n  [mcp_servers.a]\ncommand = "x"\n[mcp_servers."b c".env]\nK = "v"')).toEqual(['a', 'b c']);
+    expect(() => serversIn('[broken')).toThrow();
+    const claude = answerArgs('sonnet', 's');
+    expect(claude[claude.indexOf('--tools') + 1]).toBe('');
+    expect(claude).toContain('--strict-mcp-config');
+  });
+  it('accepts only a finished Claude answer that used no tool', () => {
+    const line = (o: unknown) => JSON.stringify(o);
+    const result = (o = {}) => line({ type: 'result', subtype: 'success', stop_reason: 'end_turn', result: 'hi', ...o });
+    expect(parseAnswer(result())).toBe('hi');
+    expect(() => parseAnswer(result({ stop_reason: 'max_tokens' }))).toThrow('stopped early');
+    expect(() => parseAnswer(result({ subtype: 'error_max_turns', result: null }))).toThrow('error_max_turns');
+    expect(() => parseAnswer(result({ result: '' }))).toThrow('no answer');
+    expect(() => parseAnswer('')).toThrow('no answer');
+    expect(() => parseAnswer(`${line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } })}\n${result()}`)).toThrow('Bash');
+  });
+
+  /** A stand-in for ChatGPT's app-server that replies to turn/start with the given lines, then exits if told to. */
+  const ask = async (events: unknown[], exit = false) => {
+    const code = `
+      const say = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+      require('node:readline').createInterface({ input: process.stdin }).on('line', (l) => {
+        const m = JSON.parse(l);
+        if (m.id == null || !m.method) return;
+        say({ id: m.id, result: m.method === 'thread/start' ? { thread: { id: 't' } } : {} });
+        if (m.method === 'turn/start') { ${JSON.stringify(events)}.forEach(say); if (${exit}) setTimeout(() => process.exit(1), 50); }
+      });`;
+    const client = new ChatGpt(() => ({ file: process.execPath, pre: ['-e', code, '--'] }), {}, { args: [], instructions: 'x' });
+    try { return await client.ask('hello'); } finally { client.close(); }
+  };
+  const item = (type: string, extra = {}) => ({ method: 'item/completed', params: { item: { type, ...extra } } });
+  const end = (status = 'completed', error?: { message: string }) => ({ method: 'turn/completed', params: { turn: { status, error } } });
+  const text = (t: string, phase = 'final_answer') => item('agentMessage', { text: t, phase });
+
+  it('returns the final ChatGPT answer, not its running commentary', async () => {
+    expect(await ask([text('thinking', 'commentary'), item('reasoning'), text('final'), end()])).toBe('final');
+  });
+  it('never returns a partial ChatGPT answer', async () => {
+    await expect(ask([text('half'), end('failed', { message: 'limit reached' })])).rejects.toThrow('limit reached');
+    await expect(ask([text('half'), end('interrupted')])).rejects.toThrow('interrupted');
+    await expect(ask([text('half')], true)).rejects.toThrow('exited');
+    await expect(ask([end()])).rejects.toThrow('without an answer');
+    await expect(ask([item('commandExecution'), text('x'), end()])).rejects.toThrow('commandExecution');
+    await expect(ask([{ id: 99, method: 'item/tool/call', params: {} }, text('x'), end()])).rejects.toThrow('does not allow');
+    await expect(ask([{ method: 'turn/completed', params: {} }])).rejects.toThrow('does not understand');
+  }, 20_000);
 });

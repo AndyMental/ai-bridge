@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const ConnectorToolSchema = z.object({
   name: z.string(),
   description: z.string().nullish(),
-  inputSchema: z.unknown(),
+  inputSchema: z.unknown().optional(),
   annotations: z
     .object({ readOnlyHint: z.boolean().nullish(), destructiveHint: z.boolean().nullish() })
     .passthrough()

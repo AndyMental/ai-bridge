@@ -99,11 +99,11 @@
 
   <section id="roadmap">
     <div class="wrap">
-      <h2>Next: a true two-way bridge</h2>
-      <p class="intro">Today one AI can read from another. Next, I want one AI to hand its work straight to another and get the answer back.</p>
+      <h2>A true two-way bridge</h2>
+      <p class="intro">One AI can read from another. It can also hand its work straight to the other and bring back the answer.</p>
       <div class="handoff">
         <div class="today">
-          <h3>Moving work between AIs now</h3>
+          <h3>Moving work by hand</h3>
           <ol>
             <li>Ask one AI to write a prompt for the other</li>
             <li>Copy it across</li>
@@ -114,8 +114,8 @@
         <div class="soon">
           <h3>With the two-way handoff</h3>
           <p class="say">“Hand this to ChatGPT and bring back the answer.”</p>
-          <p>The bridge carries your question and the background it needs. You see what will be sent before it goes. If something doesn't arrive, you get an error.</p>
-          <p class="state">Planned, not built yet</p>
+          <p>The bridge carries your question and the background it needs. You see the text before it goes. The other AI can only answer: it can't open your files, mail or connectors. If it doesn't finish, you get an error.</p>
+          <p class="state">Working now between ChatGPT and Claude</p>
         </div>
       </div>
       <h3 class="map-title">Then a bridge to every AI you use</h3>
@@ -136,9 +136,9 @@
     <div class="wrap">
       <dl class="road">
         <dt>Working now</dt>
-        <dd>ChatGPT, Claude and Gemini, plus connectors saved in other apps. I have read data through one from Cursor, and connected to others from Antigravity, Claude and Codex. VS Code, Windsurf, Gemini CLI, Copilot CLI and LM Studio still need someone to try them.</dd>
+        <dd>Reading from ChatGPT, Claude and Gemini, and handing work between ChatGPT and Claude, which I have tested on one Mac. Plus connectors saved in other apps. I have read data through one from Cursor, and connected to others from Antigravity, Claude and Codex. VS Code, Windsurf, Gemini CLI, Copilot CLI and LM Studio still need someone to try them.</dd>
         <dt>Next</dt>
-        <dd>The two-way handoff. Then connectors that need their own sign-in, and a way for you to approve tools that carry no read-only label.</dd>
+        <dd>Follow-up questions, files and Gemini in a handoff. Then connectors that need their own sign-in, and a way for you to approve tools that carry no read-only label.</dd>
         <dt>Being checked</dt>
         <dd>Perplexity, Microsoft Copilot, Mistral, and Gemini without a browser. I don't know yet which of these will allow it.</dd>
       </dl>
@@ -187,6 +187,11 @@
         <div><h3>Beyond ChatGPT, Claude and Gemini</h3>
         <p>The bridge can now use connectors saved in other AI apps, such as Cursor and Antigravity. In testing, one tool that runs any code had labelled itself read-only, so tools like that are now left out.</p></div>
       </li>
+      <li>
+        <p class="when">Later that evening</p>
+        <div><h3>One AI hands work to the other</h3>
+        <p>Claude sent ChatGPT a plan to review and got the answer back, then the same the other way round. I also asked each one to open my mail, list my files and create one. Neither could.</p></div>
+      </li>
     </ol>
   </section>
 
@@ -219,7 +224,7 @@
     <h2>Where it needs help</h2>
     <p class="intro">I have only tested real reads on one Mac. If you have a different computer, different apps or different connectors, you can help today.</p>
     <div class="jobs">
-      <div><h3>Design the two-way handoff</h3><p>How should one AI pass work to another without losing the background? <a href="https://github.com/AndyMental/ai-bridge/issues/new">Tell me how you would want it to work</a>.</p></div>
+      <div><h3>Try the two-way handoff</h3><p>Hand a real task from one AI to the other. <a href="https://github.com/AndyMental/ai-bridge/issues/new">Tell me what got lost on the way</a>.</p></div>
       <div><h3>Make it work with your AI</h3><p>Do you know if Perplexity, Copilot or Mistral can share connectors with other apps? That is the part I am missing.</p></div>
       <div><h3>Try it on Windows or Linux</h3><p>The installer is tested there, but nobody has fetched real data while signed in.</p></div>
       <div><h3>Try OneDrive, SharePoint or Google Chat</h3><p>These are the connectors I built it for, and I couldn't test them on my own accounts.</p></div>

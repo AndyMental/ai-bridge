@@ -7,6 +7,7 @@ import { askClaude } from './claude.js';
 import { DEFAULT_CLAUDE_TOOLS, findClaude, findCodex, loadConfig } from './config.js';
 import { callerFrom, listAccounts, pickAccount, reachable, type Account } from './accounts.js';
 import { detect } from './detect.js';
+import { deliver, Handoff, type Ask } from './handoff.js';
 import { LocalConnectors, localServers } from './local.js';
 import { accountStatus } from './status.js';
 import { appOf, findTools, wrapResult } from './tools.js';
@@ -132,11 +133,51 @@ const callLocal = server.registerTool(
   ({ connector, tool, arguments: args }) => reply(async () => wrapResult(`local connector ${connector}`, await local.call(connector, tool, args))),
 );
 
+const handoff = new Handoff(deliver({ chatgpt: () => findCodex(cfg), claude: () => findClaude(cfg), claudeModel: cfg.claudeModel }));
+const askPerson: Ask = async (message) => {
+  if (!server.server.getClientCapabilities()?.elicitation) return 'unseen';
+  try {
+    const { action } = await server.server.elicitInput({ message, requestedSchema: { type: 'object', properties: {} } }, { timeout: 10 * 60_000 });
+    return action === 'accept' ? 'yes' : action === 'decline' ? 'no' : 'unseen';
+  } catch {
+    return 'unseen';
+  }
+};
+// Not read-only: text leaves this chat, so apps should ask before running these.
+const sends = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+
+const handoffTool = server.registerTool(
+  'handoff',
+  {
+    description:
+      "Hand a task to the user's other AI (ChatGPT or Claude) and get its answer back, e.g. a second opinion, a review or a rewrite. Use when the user asks for the other AI's answer. The user sees the exact text before it is sent. The other AI only answers: it has no tools, files, web or connectors, and can't see this chat, so put everything it needs in background.",
+    inputSchema: {
+      to: z.enum(['chatgpt', 'claude']),
+      task: z.string().min(1).describe('What the other AI should do, complete on its own'),
+      background: z.string().optional().describe('Facts, text or code from this chat that the task needs. Leave out anything unrelated or private.'),
+      account: accountArg,
+    },
+    annotations: sends,
+  },
+  ({ to, task, background, account }) => reply(() => handoff.prepare(pickAccount(others(), to, account), task, background, askPerson)),
+);
+
+const sendTool = server.registerTool(
+  'handoff_send',
+  {
+    description: 'Send a draft made by handoff. Only call this after the user has seen the full text and said yes to sending it.',
+    inputSchema: { draft: z.string().describe('The draft id that handoff returned') },
+    annotations: sends,
+  },
+  ({ draft }) => reply(() => handoff.sendDraft(draft)),
+);
+
 // Hide the tools for the calling app itself, unless it has extra accounts to pull from.
 server.server.oninitialized = () => {
   const has = (app: Account['app']) => others().some((a) => a.app === app);
   if (!has('chatgpt')) { findTool.disable(); callTool.disable(); }
   if (!has('claude')) askTool.disable();
+  if (!others().length) { handoffTool.disable(); sendTool.disable(); }
   if (!localList().length) { findLocal.disable(); callLocal.disable(); }
 };
 

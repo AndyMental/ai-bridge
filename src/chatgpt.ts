@@ -12,7 +12,8 @@ const CATALOG_MS = 5 * 60_000;
 const Message = z.object({
   id: z.union([z.number(), z.string()]).nullish(),
   method: z.string().nullish(),
-  result: z.unknown(),
+  params: z.unknown().optional(),
+  result: z.unknown().optional(),
   error: z.object({ message: z.string() }).passthrough().nullish(),
 });
 const Status = z.object({
@@ -23,7 +24,7 @@ const Status = z.object({
 const Thread = z.object({ thread: z.object({ id: z.string() }).passthrough() }).passthrough();
 const CallResult = z.object({
   content: z.array(z.unknown()).default([]),
-  structuredContent: z.unknown(),
+  structuredContent: z.unknown().optional(),
   isError: z.boolean().nullish(),
 });
 const AccountRead = z.object({
@@ -45,6 +46,13 @@ export function describeUsage(raw: unknown): string {
 
 const TextPart = z.object({ type: z.literal('text'), text: z.string() });
 
+const Turn = z.object({ turn: z.object({ status: z.string(), error: z.object({ message: z.string() }).passthrough().nullish() }).passthrough() });
+const Item = z.object({ item: z.object({ type: z.string(), text: z.string().nullish(), phase: z.string().nullish() }).passthrough() });
+/** What a reply made only of thinking and text consists of. Anything else means a tool ran. */
+const ANSWERING = new Set(['userMessage', 'reasoning', 'agentMessage', 'contextCompaction']);
+
+export interface AnswerOnly { args: string[]; instructions: string }
+
 interface Pending { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
 
 /** Talks to the app-server that ships inside the ChatGPT desktop app, reusing its sign-in. */
@@ -54,9 +62,33 @@ export class ChatGpt {
   private pending = new Map<number, Pending>();
   private nextId = 0;
   private idle?: NodeJS.Timeout;
+  private turn?: { answer: string; resolve: (v: string) => void; reject: (e: Error) => void };
   private catalog?: { at: number; tools: ConnectorTool[] };
 
-  constructor(private readonly bin: () => Program, private readonly env: Record<string, string> = {}) {}
+  constructor(
+    private readonly bin: () => Program,
+    private readonly env: Record<string, string> = {},
+    private readonly answerOnly?: AnswerOnly,
+  ) {}
+
+  /** Asks ChatGPT's model. Only for a client started with `answerOnly`, so the model has nothing to act with. */
+  async ask(text: string, timeoutMs = 240_000): Promise<string> {
+    if (!this.answerOnly) throw new Error('This ChatGPT connection is for connectors only.');
+    const threadId = await this.connect();
+    let timer: NodeJS.Timeout | undefined;
+    const answer = new Promise<string>((resolve, reject) => {
+      this.turn = { answer: '', resolve, reject };
+      timer = setTimeout(() => reject(new Error(`ChatGPT did not finish within ${timeoutMs / 1000}s, so there is no answer to return.`)), timeoutMs);
+    });
+    try {
+      const started = this.request('turn/start', { threadId, input: [{ type: 'text', text, text_elements: [] }] }, timeoutMs);
+      const [done] = await Promise.all([answer, started]);
+      return done;
+    } finally {
+      clearTimeout(timer);
+      this.turn = undefined;
+    }
+  }
 
   async tools(): Promise<ConnectorTool[]> {
     if (this.catalog && Date.now() - this.catalog.at < CATALOG_MS) return this.catalog.tools;
@@ -126,7 +158,7 @@ export class ChatGpt {
 
   private async start(): Promise<string> {
     const { file, pre } = this.bin();
-    const child = spawn(file, [...pre, 'app-server'], { stdio: 'pipe', windowsHide: true, cwd: tmpdir(), env: { ...process.env, ...this.env } });
+    const child = spawn(file, [...pre, 'app-server', ...(this.answerOnly?.args ?? [])], { stdio: 'pipe', windowsHide: true, cwd: tmpdir(), env: { ...process.env, ...this.env } });
     this.child = child;
     const died = (e: Error) => {
       if (this.child === child) this.reset(e);
@@ -145,6 +177,7 @@ export class ChatGpt {
     const { thread } = Thread.parse(
       await this.request('thread/start', {
         ephemeral: true, sandbox: 'read-only', approvalPolicy: 'never', cwd: tmpdir(),
+        ...(this.answerOnly ? { baseInstructions: this.answerOnly.instructions } : {}),
       }),
     );
     return thread.id;
@@ -154,11 +187,20 @@ export class ChatGpt {
     let json: unknown;
     try { json = JSON.parse(line); } catch { return; }
     const msg = Message.safeParse(json);
-    if (!msg.success || msg.data.id == null) return;
-    const { id, method, result, error } = msg.data;
+    if (!msg.success) return;
+    const { id, method, params, result, error } = msg.data;
+    if (id == null) {
+      try {
+        if (method) this.onEvent(method, params);
+      } catch {
+        this.turn?.reject(new Error(`ChatGPT sent a message the bridge does not understand (${method}), so its answer was thrown away.`));
+      }
+      return;
+    }
     if (method) {
       // A request from the server (approval, extra input): nobody is here to answer, so decline.
       this.write({ id, error: { code: -32601, message: 'ai-bridge is non-interactive' } });
+      this.turn?.reject(new Error(`ChatGPT asked for something the bridge does not allow (${method}), so its answer was thrown away.`));
       return;
     }
     const p = this.pending.get(Number(id));
@@ -167,6 +209,23 @@ export class ChatGpt {
     clearTimeout(p.timer);
     if (error) p.reject(new Error(`ChatGPT: ${error.message}`));
     else p.resolve(result);
+  }
+
+  private onEvent(method: string, params: unknown): void {
+    if (!this.turn) return;
+    if (method === 'item/started' || method === 'item/completed') {
+      const { item } = Item.parse(params);
+      if (!ANSWERING.has(item.type)) {
+        this.turn.reject(new Error(`ChatGPT tried to use a tool (${item.type}) instead of answering, so its answer was thrown away.`));
+      } else if (method === 'item/completed' && item.type === 'agentMessage' && item.phase !== 'commentary') {
+        this.turn.answer = item.text ?? '';
+      }
+    } else if (method === 'turn/completed') {
+      const { turn } = Turn.parse(params);
+      if (turn.status !== 'completed') this.turn.reject(new Error(`ChatGPT did not finish: ${turn.error?.message ?? turn.status}`));
+      else if (!this.turn.answer.trim()) this.turn.reject(new Error('ChatGPT finished without an answer.'));
+      else this.turn.resolve(this.turn.answer);
+    }
   }
 
   private request(method: string, params: unknown, timeoutMs = 90_000): Promise<unknown> {
@@ -191,6 +250,7 @@ export class ChatGpt {
   private reset(err: Error): void {
     this.child = undefined;
     this.ready = undefined;
+    this.turn?.reject(err);
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
       p.reject(err);

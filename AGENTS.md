@@ -13,6 +13,8 @@ ai-bridge lets the AI app a person is using read data through connectors that on
 | Any MCP app | Connectors in other apps' settings files (Cursor, VS Code, Windsurf and others) | Started directly by the bridge; only tools labelled read-only |
 | An assistant with browser tools | Gemini | gemini.google.com in the person's signed-in browser |
 
+It can also hand a task to the other AI (`handoff`, then `handoff_send` where the app can't show a preview) and bring the answer back. The receiving AI has no tools.
+
 ## Set it up
 
 ### 1. Check the requirements
@@ -70,13 +72,14 @@ The person restarts Claude and ChatGPT (quit fully, then reopen). This ends your
 1. Call the `bridge_status` tool. `callingFrom` should name the current app and `pullFrom` should list the others.
 2. Try one real request, e.g. "Use the bridge to list my recent OneDrive files".
 
-`npm run smoke` checks from the command line. It makes a small read-only Gmail query through Claude and prints only a count. It prints one line per check. If only the `claude_ask:` line says FAILED and `bridge_status` shows no Gmail under Claude, the bridge itself is fine.
+`npm run smoke` checks from the command line. It makes a small read-only Gmail query through Claude and prints only a count, and hands one sum to each AI. It prints one line per check. If only the `claude_ask:` line says FAILED and `bridge_status` shows no Gmail under Claude, the bridge itself is fine.
 
 ## Fix common problems
 
 | Problem | Fix |
 |---|---|
 | Windows: ChatGPT is installed but `install` still lists it | Expected. The copy inside the Store app can't be started from outside, so install the Codex command-line tool |
+| "This version of ChatGPT's engine can't be limited" | Update the ChatGPT app or the Codex command-line tool. The handoff refuses to run if it can't switch ChatGPT's tools off |
 | Bridge tools do not appear | Quit and reopen the app. Check `ai-bridge` is under that tool's `mcpServers` in `doctor --json` |
 | It stopped after the folder was moved or Node was upgraded | Run the installer again; the entries hold full paths |
 | "No matching read-only tool" for an app | The message lists what is connected. Either the person connects the missing one in ChatGPT's settings (OneDrive is part of SharePoint there), or another account holds it: check `bridge_status`, and offer `add` |
@@ -103,9 +106,10 @@ If `codex` is not found on macOS, use `/Applications/ChatGPT.app/Contents/Resour
 
 - When testing the installer, set `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to temporary folders. The skill links are always made in the real home folder, so re-run it from the real clone afterwards.
 - `npm run build`, `npm test`, `npm run smoke` (live, read-only). Tests need a build first.
-- `src/server.ts` tools · `src/chatgpt.ts` app-server client · `src/claude.ts` headless Claude · `src/local.ts` connectors from other apps' settings files · `src/gate.ts` hook that blocks unlisted tools · `src/platform.ts` everything that differs per system · `src/register.ts` turning the bridge on · `src/detect.ts` known AI tools · `src/plan.ts` setup steps · `src/cli.ts` commands.
+- `src/server.ts` tools · `src/chatgpt.ts` app-server client · `src/claude.ts` headless Claude · `src/local.ts` connectors from other apps' settings files · `src/handoff.ts` handing a task over, with everything but answering switched off · `src/gate.ts` hook that blocks unlisted tools · `src/platform.ts` everything that differs per system · `src/register.ts` turning the bridge on · `src/detect.ts` known AI tools · `src/plan.ts` setup steps · `src/cli.ts` commands.
 - `site/` is the website (plain HTML, light mode only, no build on Vercel). Its 3D scenes are built from `site-src/scene.js` into `site/scene.js`: `cd site-src && npm install && npm run build`, then commit both. Pushing to `main` puts it live. Vercel settings stay in the ignored `.vercel` folder; never commit them or any token.
 - To recognise another AI tool, add a line to `KNOWN` in `src/detect.ts`.
 - ROADMAP.md says what comes next. Update it, and the roadmap on the site, when something ships.
+- A handoff must stay answer-only on the receiving side, show its text before sending, and return an error for anything unfinished.
 - Keep it read-only, never print fetched content in tests, and return an error rather than an answer that no connector backed.
 - TypeScript strict, zod at every boundary. Commits: `type(scope): description`.

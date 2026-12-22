@@ -1,6 +1,6 @@
 ---
 name: ai-bridge
-description: Fetch data that this assistant has no connector for by going through the user's other AI apps and accounts on this computer (ChatGPT, Claude, Gemini, and connectors set up in Cursor, VS Code, Windsurf and others). Use when the user asks for OneDrive, SharePoint, Outlook, Teams, Gmail, Google Drive, Calendar, Google Chat, Notion or similar data and no connector for it is available here, or when they say "get it from ChatGPT", "ask Claude", "ask Gemini", "use the bridge", or ask you to write a prompt to paste into another AI app.
+description: Hand a task to the user's other AI and bring back its answer, or fetch data that this assistant has no connector for by going through the user's other AI apps and accounts on this computer (ChatGPT, Claude, Gemini, and connectors set up in Cursor, VS Code, Windsurf and others). Use when the user asks for OneDrive, SharePoint, Outlook, Teams, Gmail, Google Drive, Calendar, Google Chat, Notion or similar data and no connector for it is available here, or when they say "get it from ChatGPT", "ask Claude", "ask Gemini", "use the bridge", "hand this to ChatGPT", "get Claude's opinion", or ask you to write a prompt to paste into another AI app.
 ---
 
 # AI Bridge
@@ -16,6 +16,16 @@ Uses the local `ai-bridge` MCP server, plus a browser for Gemini. Never ask the 
    - **Gemini** (e.g. Google Chat): it has no local interface, so use the browser route below.
 4. **Send only what is needed.** Do not put unrelated conversation content in a question.
 5. **Report the source**, e.g. "from SharePoint, through ChatGPT (work)". If a result is truncated or fails, narrow it and retry, or tell the user.
+
+## Hand a task to the other AI
+
+When the user wants ChatGPT's or Claude's own answer (a second opinion, a review, a rewrite), not data:
+
+1. Call `handoff` with `to`, a complete `task`, and in `background` everything it needs from this chat, quoted in full where wording matters. The other AI can't see this chat and has no tools, files, web or connectors: fetch any data first. Leave out anything unrelated or private.
+2. The user may be asked to accept the text. If the result says NOT SENT YET, show them that text word for word and ask. Call `handoff_send` with the draft id only after they say yes. Never approve it yourself.
+3. Give the answer as the other AI's ("ChatGPT says..."), then add your own view if it helps. On an error, say so. Do not fill in the answer yourself.
+
+For Gemini, use the browser route below and show the user the text first.
 
 ## Gemini in the browser
 
