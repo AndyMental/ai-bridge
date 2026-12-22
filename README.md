@@ -10,6 +10,13 @@ A local MCP server and skill that let Claude and ChatGPT read data through each 
 
 It reuses the sign-ins of the installed apps. The bridge itself never sees a password and opens no network port.
 
+## Why this exists
+
+- **Each AI app sees only part of your data.** Files may be connected in ChatGPT, mail and Drive in Claude, and team chat in Gemini. None of them can use what another one has.
+- **You become the wire.** Without a bridge, you write a prompt for one app, run it in another and paste the result back.
+- **Many people pay for several AI accounts.** A connector set up in one of them should be useful from the others.
+- **Pasted answers carry no proof.** While building this, Claude ran without its Gmail connector and made up a search, three emails and a count. So the bridge returns an error when Claude used no connector, instead of passing on its text.
+
 ## Have your AI set it up
 
 Paste this into Claude Code, Codex or any assistant that can run commands on your computer:
