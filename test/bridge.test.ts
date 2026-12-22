@@ -1,0 +1,142 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { callerFrom, listAccounts, pickAccount, reachable } from '../src/accounts.js';
+import { describeUsage } from '../src/chatgpt.js';
+import { buildArgs, parseConnectors, parseStream } from '../src/claude.js';
+import { DEFAULT_CLAUDE_TOOLS, parseConfig } from '../src/config.js';
+import { detect, serverNames } from '../src/detect.js';
+import { planSteps } from '../src/plan.js';
+import { findTools, isReadOnly, wrapResult, type ConnectorTool } from '../src/tools.js';
+
+const tool = (name: string, app: string, readOnlyHint?: boolean, destructiveHint?: boolean): ConnectorTool => ({
+  name, description: `${name} description`, inputSchema: {}, annotations: { readOnlyHint, destructiveHint }, _meta: { connector_name: app },
+});
+
+describe('read-only gate', () => {
+  it('rejects writes, unlabelled and contradictory tools', () => {
+    expect(isReadOnly(tool('a.search', 'A', true))).toBe(true);
+    expect(isReadOnly(tool('a.send', 'A', false))).toBe(false);
+    expect(isReadOnly(tool('a.other', 'A'))).toBe(false);
+    expect(isReadOnly(tool('a.odd', 'A', true, true))).toBe(false);
+  });
+  it('never offers write tools in search', () => {
+    const hits = findTools([tool('sp.search', 'SharePoint', true), tool('sp.search_delete', 'SharePoint', false)], 'search', 'sharepoint');
+    expect(hits.map((t) => t.name)).toEqual(['sp.search']);
+  });
+  it('gives headless Claude no write tools, wildcards or user rules', () => {
+    expect(DEFAULT_CLAUDE_TOOLS.filter((t) => /\*|send|create|update|delete|trash|reply|forward|share_|label_|add_|remove_|mark_/.test(t))).toEqual([]);
+    const args = buildArgs('sonnet', ['x']);
+    expect(args[args.indexOf('--settings') + 1]).toContain('PreToolUse');
+    expect(args).not.toContain('--setting-sources');
+    expect(args[args.indexOf('--permission-mode') + 1]).toBe('dontAsk');
+  });
+  it('refuses wildcards in config', () => {
+    expect(() => parseConfig({ extraClaudeTools: ['mcp__claude_ai_Gmail__*'] })).toThrow();
+  });
+});
+
+describe('claude output', () => {
+  const line = (o: unknown) => JSON.stringify(o);
+  it('returns the answer, tools used and denials', () => {
+    const r = parseStream([
+      line({ type: 'system' }), 'noise',
+      line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__g__search' }, { type: 'tool_use', name: 'ToolSearch' }] } }),
+      line({ type: 'result', result: 'hi', permission_denials: [{ tool_name: 'mcp__g__send' }] }),
+    ].join('\n'));
+    expect(r).toEqual({ answer: 'hi', toolsUsed: ['mcp__g__search'], blocked: ['mcp__g__send'] });
+  });
+  it('rejects an answer not backed by a connector call', () => {
+    expect(() => parseStream(line({ type: 'result', result: 'You have 3 emails' }))).toThrow('no real data');
+  });
+  it('surfaces errors', () => {
+    expect(() => parseStream(line({ type: 'result', is_error: true, result: 'Not logged in' }))).toThrow('Not logged in');
+    expect(() => parseStream('')).toThrow('no result');
+  });
+  it('lists connectors without URLs', () => {
+    expect(parseConnectors('claude.ai Gmail: https://x.y/z - ✔ Connected\nclaude.ai Foo: https://a - ! Needs authentication\ngsc: uvx - ✔ Connected'))
+      .toEqual({ Gmail: 'Connected', Foo: 'Needs authentication' });
+  });
+});
+
+it('says when it truncates', () => {
+  expect(wrapResult('x', 'abcdef', 3)).toContain('showing 3 of 6');
+});
+
+it('gate blocks everything except listed tools', () => {
+  const gate = (input: string) => spawnSync(process.execPath, ['dist/gate.js', 'mcp__a__read'], { input }).status;
+  expect(gate('{"tool_name":"mcp__a__read"}')).toBe(0);
+  expect(gate('{"tool_name":"mcp__a__send"}')).toBe(2);
+  expect(gate('garbage')).toBe(2);
+});
+
+describe('accounts', () => {
+  const list = listAccounts(parseConfig({ accounts: [{ app: 'chatgpt', name: 'work' }] }));
+  it('keeps the default sign-in untouched and isolates extra ones', () => {
+    expect(pickAccount(list, 'chatgpt').env).toEqual({});
+    expect(pickAccount(list, 'chatgpt', 'work').env.CODEX_HOME).toMatch(/accounts\/chatgpt-work$/);
+    expect(() => pickAccount(list, 'claude', 'work')).toThrow('Available: default');
+  });
+  it('recognises the calling app and pulls only from the others', () => {
+    expect(['codex-mcp-client', 'claude-code', 'claude-ai', 'antigravity-client', 'x'].map(callerFrom))
+      .toEqual(['chatgpt', 'claude', 'claude', 'gemini', 'unknown']);
+    const ids = (c: Parameters<typeof reachable>[1]) => reachable(list, c).map((a) => `${a.app}:${a.name}`);
+    expect(ids('chatgpt')).toEqual(['claude:default', 'chatgpt:work']);
+    expect(ids('claude')).toEqual(['chatgpt:default', 'chatgpt:work']);
+    expect(ids('gemini')).toHaveLength(3);
+    expect(pickAccount(reachable(list, 'chatgpt'), 'chatgpt').name).toBe('work');
+  });
+  it('rejects unsafe or reserved names', () => {
+    for (const name of ['../x', 'default', 'A b']) expect(() => parseConfig({ accounts: [{ app: 'claude', name }] })).toThrow();
+  });
+  it('describes usage', () => {
+    expect(describeUsage({ rateLimits: { primary: { usedPercent: 24, windowDurationMins: 10080, resetsAt: 0 }, secondary: null } })).toBe('24% used of the 168h limit');
+  });
+});
+
+describe('detection', () => {
+  it('finds only installed tools and always reports Gemini when a browser exists', () => {
+    const home = mkdtempSync(join(tmpdir(), 'ai-bridge-'));
+    const apps = join(home, 'apps');
+    for (const d of ['apps/Cursor.app', 'apps/Google Chrome.app', '.cursor']) mkdirSync(join(home, d), { recursive: true });
+    writeFileSync(join(home, '.cursor/mcp.json'), JSON.stringify({ mcpServers: { linear: { env: { KEY: 'secret-value' } } } }));
+    const found = detect(home, '', [apps]);
+    expect(found.find((f) => f.name === 'Cursor')?.mcpServers).toEqual(['linear']);
+    expect(found.map((f) => f.name)).toContain('Gemini website');
+    expect(found.map((f) => f.name)).not.toContain('Windsurf');
+    expect(JSON.stringify(found)).not.toContain('secret-value');
+  });
+  it('reads TOML server names once and survives broken files', () => {
+    expect(serverNames('c.toml', '[mcp_servers.a]\n[mcp_servers.a.env]\n[mcp_servers."b c"]')).toEqual(['a', 'b c']);
+    expect(serverNames('c.json', '{oops')).toEqual([]);
+  });
+});
+
+describe('smart setup', () => {
+  const tool = (name: string, mcpServers: string[] = []) => ({ name, installed: ['x'], route: '', mcpServers });
+  const texts = (m: Parameters<typeof planSteps>[0]) => planSteps(m).fixes.map((s) => s.text);
+  it('on an empty computer offers only installs', () => {
+    const m = { installed: { chatgpt: false, claude: false }, found: [], accounts: [] };
+    expect(texts(m)).toEqual(["Install ChatGPT's command-line tool", "Install Claude's command-line tool"]);
+    expect(planSteps(m).extras).toEqual([]);
+  });
+  it('asks for sign-in and turning the bridge on only where missing', () => {
+    expect(texts({
+      installed: { chatgpt: true, claude: true },
+      found: [tool('ChatGPT / Codex', ['ai-bridge']), tool('Claude Code')],
+      accounts: [{ app: 'chatgpt', account: 'work', signedIn: false }, { app: 'claude', account: 'default', signedIn: true }],
+    })).toEqual(['Sign in to ChatGPT [work]', 'Turn on the bridge in Claude']);
+  });
+  it('needs nothing on a finished computer and lists broken connectors as optional', () => {
+    const plan = planSteps({
+      installed: { chatgpt: true, claude: true },
+      found: [tool('ChatGPT / Codex', ['ai-bridge']), tool('Claude Code', ['ai-bridge']), tool('Gemini website')],
+      accounts: [{ app: 'claude', account: 'default', signedIn: true, connectors: { Gmail: 'Connected', Foo: 'Needs authentication' } }],
+    });
+    expect(plan.fixes).toEqual([]);
+    expect(plan.extras.map((s) => s.kind)).toEqual(['reconnect', 'gemini', 'add', 'add']);
+    expect(plan.extras[0]?.text).toContain('Foo (needs authentication)');
+  });
+});

@@ -1,0 +1,27 @@
+{
+  "name": "ai-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Let Claude and ChatGPT read data through each other's connectors, on your own Mac.",
+  "license": "MIT",
+  "repository": "github:AndyMental/ai-bridge",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "gateway": "node dist/cli.js",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
