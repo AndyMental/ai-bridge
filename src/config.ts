@@ -37,6 +37,8 @@ const ConfigSchema = z
     extraClaudeTools: z
       .array(z.string().regex(/^mcp__[\w-]+__[\w-]+$/, 'must be one exact mcp__server__tool name'))
       .default([]),
+    /** Let the bridge use connectors that other apps on this computer have set up. */
+    localConnectors: z.boolean().default(true),
     /** Extra sign-ins, added with `npm run gateway -- add`. */
     accounts: z.array(AccountEntrySchema).default([]),
   })

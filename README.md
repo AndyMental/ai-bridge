@@ -1,6 +1,6 @@
 # AI Bridge
 
-[Website](https://use-ai-bridge.vercel.app) | [History](https://use-ai-bridge.vercel.app/#history) | [Contributing](CONTRIBUTING.md)
+[Website](https://use-ai-bridge.vercel.app) | [History](https://use-ai-bridge.vercel.app/#history) | [Roadmap](ROADMAP.md) | [Contributing](CONTRIBUTING.md)
 
 A local MCP server and skill that let Claude and ChatGPT read data through each other's connectors, with no copy-paste.
 
@@ -8,6 +8,7 @@ A local MCP server and skill that let Claude and ChatGPT read data through each 
 |---|---|---|
 | Claude | OneDrive/SharePoint, or anything connected in ChatGPT | ChatGPT desktop app's built-in app-server, called directly (no model) |
 | ChatGPT (Codex/Work mode) | Gmail, Drive, Calendar, Notion, or Google Chat once added | Headless Claude, limited to a list of read tools |
+| Any app | A connector set up in Cursor, VS Code, Windsurf, Gemini CLI, Antigravity, Copilot CLI, LM Studio, Claude or Codex | Started directly from that app's settings file (no model) |
 | Either | Google Chat | Gemini in your own browser, or Google's Chat MCP server added to Claude (below) |
 
 It reuses the sign-ins of the installed apps. The bridge itself never sees a password and opens no network port.
@@ -70,6 +71,15 @@ The bridge recognises which app called it and offers only the other accounts. Ac
 
 The read tools for that name are already on the list. A Workspace admin may have to approve the client. Details: [Google's guide](https://developers.google.com/workspace/chat/api/guides/configure-mcp-server).
 
+## Connectors from your other apps
+
+`bridge_status` lists the connectors your other AI apps have in their settings files. Ask for one by name and the bridge starts it, the same way that app would.
+
+- It uses the keys saved in that app's settings, but never shows them. Nothing starts until you ask for it.
+- Only tools the connector labels read-only will run. Tools that run code or control the computer are left out, even if labelled read-only. The label is the connector's own claim, so only use connectors you trust.
+- Connectors that need a browser sign-in, or that label nothing, don't work yet. See the [roadmap](ROADMAP.md).
+- To turn this off, set `"localConnectors": false` in the settings below.
+
 ## Windows and Linux notes
 
 - **Windows:** programs outside the ChatGPT Store app can't start the copy of Codex inside it. The installer offers the official Codex command-line tool instead, which shares the same `.codex` folder.
@@ -78,10 +88,10 @@ The read tools for that name are already on the list. A Workspace admin may have
 
 ## Limits
 
-- Read-only. ChatGPT tools must be labelled read-only by their connector. Claude is held to an exact list by a hook.
+- Read-only. ChatGPT and local connector tools must be labelled read-only by their connector. Claude is held to an exact list by a hook.
 - Fetched data is sent to the AI you are asking from. Check that this is allowed for work data.
 - Uses ChatGPT's `app-server`, which OpenAI marks experimental, so an app update can break it. `npm run smoke` shows it.
-- `claude_ask` uses your Claude plan's usage. `chatgpt_call` runs no model.
+- `claude_ask` uses your Claude plan's usage. `chatgpt_call` and `local_call` run no model.
 
 ## Settings (optional)
 

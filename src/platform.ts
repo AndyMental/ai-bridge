@@ -30,7 +30,7 @@ export function claudeDesktopDirs(m: Machine): string[] {
 }
 
 /** Desktop apps start MCP servers with a short PATH, so the usual install folders are searched too. */
-function binDirs(m: Machine): string[] {
+export function binDirs(m: Machine): string[] {
   const usual = m.os === 'win32'
     ? [join(m.home, '.local', 'bin'), join(appData(m), 'npm')]
     : [join(m.home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/home/linuxbrew/.linuxbrew/bin', join(m.home, '.npm-global', 'bin')];

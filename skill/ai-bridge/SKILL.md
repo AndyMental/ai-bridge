@@ -1,6 +1,6 @@
 ---
 name: ai-bridge
-description: Fetch data that this assistant has no connector for by going through the user's other AI apps and accounts on this computer (ChatGPT, Claude, Gemini). Use when the user asks for OneDrive, SharePoint, Outlook, Teams, Gmail, Google Drive, Calendar, Google Chat, Notion or similar data and no connector for it is available here, or when they say "get it from ChatGPT", "ask Claude", "ask Gemini", "use the bridge", or ask you to write a prompt to paste into another AI app.
+description: Fetch data that this assistant has no connector for by going through the user's other AI apps and accounts on this computer (ChatGPT, Claude, Gemini, and connectors set up in Cursor, VS Code, Windsurf and others). Use when the user asks for OneDrive, SharePoint, Outlook, Teams, Gmail, Google Drive, Calendar, Google Chat, Notion or similar data and no connector for it is available here, or when they say "get it from ChatGPT", "ask Claude", "ask Gemini", "use the bridge", or ask you to write a prompt to paste into another AI app.
 ---
 
 # AI Bridge
@@ -12,6 +12,7 @@ Uses the local `ai-bridge` MCP server, plus a browser for Gemini. Never ask the 
 3. **Use a route.**
    - **ChatGPT**: `chatgpt_find_tools` with a query and app name, then `chatgpt_call` with the exact tool name and arguments. Returns raw data; chain calls such as search, then fetch.
    - **Claude**: `claude_ask` with one self-contained question. Include names, absolute dates and the fields you need. It cannot see this conversation.
+   - **Other apps' connectors** (`localConnectors` in `bridge_status`): `local_find_tools` with the connector's name, then `local_call`. This starts the connector, so only do it for one the request needs.
    - **Gemini** (e.g. Google Chat): it has no local interface, so use the browser route below.
 4. **Send only what is needed.** Do not put unrelated conversation content in a question.
 5. **Report the source**, e.g. "from SharePoint, through ChatGPT (work)". If a result is truncated or fails, narrow it and retry, or tell the user.

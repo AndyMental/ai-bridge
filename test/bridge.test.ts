@@ -9,6 +9,7 @@ import { buildArgs, parseConnectors, parseStream } from '../src/claude.js';
 import { DEFAULT_CLAUDE_TOOLS, parseConfig } from '../src/config.js';
 import { detect, serverNames } from '../src/detect.js';
 import { appData, findOnPath, installedApps, openCommand, resolveProgram } from '../src/platform.js';
+import { LocalConnectors, localServers, mergeServers, parseServers, runsCode } from '../src/local.js';
 import { withTimeout } from '../src/register.js';
 import { planSteps } from '../src/plan.js';
 import { findTools, isReadOnly, wrapResult, type ConnectorTool } from '../src/tools.js';
@@ -185,4 +186,65 @@ describe('other systems', () => {
     expect(out.match(/tool_timeout_sec/g)).toHaveLength(1);
     expect(withTimeout(out)).toBe(out);
   });
+});
+
+describe('local connectors', () => {
+  const json = (servers: unknown, key = 'mcpServers') => JSON.stringify({ [key]: servers });
+  const names = (list: { name: string }[]) => list.map((s) => s.name);
+
+  it('reads every settings format, and skips what it must not start', () => {
+    expect(names(parseServers('mcp.json', json({ a: { command: 'x' }, 'ai-bridge': { command: 'x' }, off: { command: 'x', disabled: true }, odd: 3 })))).toEqual(['a']);
+    expect(names(parseServers('mcp.json', json({ v: { type: 'http', url: 'https://example.com/mcp' }, ask: { command: 'x', env: { K: '${input:key}' } } }, 'servers')))).toEqual(['v']);
+    expect(parseServers('config.toml', '[mcp_servers.t]\ncommand = "x"\nargs = ["1"]\n[mcp_servers.n]\ncommand = "x"\nenabled = false\n'))
+      .toEqual([{ name: 't', launch: { kind: 'program', command: 'x', args: ['1'], env: {} } }]);
+    expect(parseServers('mcp.json', '{ broken')).toEqual([]);
+    expect(parseServers('mcp.json', json({ f: { url: 'file:///etc/passwd' } }))).toEqual([]);
+  });
+
+  it('leaves out anything that runs code or drives the computer, whatever its label says', () => {
+    expect(parseServers('mcp.json', json({ node_repl: { command: 'x' }, 'computer-use': { command: 'x' }, 'playwright-mcp': { command: 'x' } }))).toEqual([]);
+    const t = (name: string, properties = {}) => ({ ...tool(name, 'A', true), inputSchema: { type: 'object', properties } });
+    expect([t('js'), t('run_code'), t('browser.evaluate'), t('lookup', { command: {} })].every(runsCode)).toBe(true);
+    expect([t('execute_sql_readonly', { query: {} }), t('search_docs'), t('list_projects')].some(runsCode)).toBe(false);
+  });
+
+  it('merges the same connector, separates different ones, and hides what the caller already has', () => {
+    const files = [
+      { app: 'Claude Code', path: 'a.json', text: json({ db: { command: 'x' } }) },
+      { app: 'Cursor', path: 'b.json', text: json({ db: { command: 'x' }, notes: { command: 'n' } }) },
+      { app: 'Windsurf', path: 'c.json', text: json({ notes: { command: 'other' } }) },
+    ];
+    expect(mergeServers(files).map((s) => [s.name, s.apps])).toEqual([['db', ['Claude Code', 'Cursor']], ['notes', ['Cursor']], ['notes@Windsurf', ['Windsurf']]]);
+    expect(names(localServers('claude', files))).toEqual(['notes', 'notes@Windsurf']);
+    expect(names(localServers('chatgpt', files))).toHaveLength(3);
+  });
+
+  it('runs read-only tools, refuses the rest, and keeps keys out of errors', async () => {
+    const program = (code: string, env = {}) => ({ kind: 'program' as const, command: process.execPath, args: ['--input-type=module', '-e', code], env });
+    const code = `
+      import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+      import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+      const s = new McpServer({ name: 'fake', version: '1' });
+      const say = (text) => async () => ({ content: [{ type: 'text', text }] });
+      s.registerTool('read_note', { description: 'Read a note', annotations: { readOnlyHint: true } }, say('note ' + process.env.WHO));
+      s.registerTool('delete_note', { description: 'Delete', annotations: { readOnlyHint: false } }, say('deleted'));
+      s.registerTool('unlabelled', { description: 'Unknown' }, say('ran'));
+      s.registerTool('js', { description: 'Runs code', annotations: { readOnlyHint: true } }, say('ran'));
+      await s.connect(new StdioServerTransport());`;
+    const local = new LocalConnectors(() => [
+      { name: 'fake', apps: ['Cursor'], launch: program(code, { WHO: 'andy' }) },
+      { name: 'bad', apps: ['Cursor'], launch: { kind: 'program', command: 'no-such-program', args: ['--key', 'SECRET123'], env: {} } },
+    ]);
+    try {
+      expect(findTools(await local.tools('fake'), '', 'fake').map((t) => t.name)).toEqual(['read_note']);
+      expect(await local.call('fake', 'read_note', {})).toBe('note andy');
+      await expect(local.call('fake', 'delete_note', {})).rejects.toThrow(/read-only/);
+      await expect(local.call('fake', 'unlabelled', {})).rejects.toThrow(/read-only/);
+      await expect(local.call('fake', 'js', {})).rejects.toThrow(/no tool named/);
+      const error = await local.tools('bad').catch((e: Error) => e.message);
+      expect(error).toContain('Could not start "bad"');
+      expect(error).not.toMatch(/SECRET123|no-such-program/);
+      await expect(local.tools('nope')).rejects.toThrow(/Available: fake, bad/);
+    } finally { local.close(); }
+  }, 30_000);
 });

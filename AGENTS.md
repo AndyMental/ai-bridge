@@ -10,6 +10,7 @@ ai-bridge lets the AI app a person is using read data through connectors that on
 |---|---|---|
 | Any MCP app | ChatGPT's connectors | The ChatGPT desktop app's own `app-server`; no model runs |
 | Any MCP app | Claude's connectors | `claude -p` in the background, limited to a list of read tools |
+| Any MCP app | Connectors in other apps' settings files (Cursor, VS Code, Windsurf and others) | Started directly by the bridge; only tools labelled read-only |
 | An assistant with browser tools | Gemini | gemini.google.com in the person's signed-in browser |
 
 ## Set it up
@@ -25,6 +26,7 @@ You must be running on the person's own computer. If you are in a cloud sandbox 
 
 ### 2. Tell the person before you start
 
+- The bridge can start connectors their other AI apps have set up, using the keys saved there. `"localConnectors": false` in `~/.config/ai-bridge/config.json` turns this off.
 - Data fetched through the bridge is sent to the AI they are asking from. For work data, they should check that their company allows it.
 - The installer adds an `ai-bridge` entry to `~/.claude.json` and `~/.codex/config.toml`, and links the skill into `~/.claude/skills` and `~/.agents/skills`.
 
@@ -79,6 +81,8 @@ The person restarts Claude and ChatGPT (quit fully, then reopen). This ends your
 | It stopped after the folder was moved or Node was upgraded | Run the installer again; the entries hold full paths |
 | "No matching read-only tool" for an app | The message lists what is connected. Either the person connects the missing one in ChatGPT's settings (OneDrive is part of SharePoint there), or another account holds it: check `bridge_status`, and offer `add` |
 | "Claude did not use any connector" | Connect it in Claude, or name the source in the question. For connectors other than Gmail, Drive, Calendar, Notion and Google Chat, add their read tools to `extraClaudeTools` (see README) |
+| "Could not start" a local connector | Check it works in the app it came from. If it needs a browser sign-in, the bridge can't use it yet |
+| A local connector "labels none of them read-only" | Working as intended. See ROADMAP.md |
 | Claude is "not signed in" though the desktop app works | The command-line tool has its own sign-in: `npm run gateway -- signin claude` |
 | "can change data. This bridge is read-only" | Working as intended. Give the person a draft instead |
 | ChatGPT route breaks after an app update | It uses an experimental OpenAI interface. Run `git pull` and the installer again, then open an issue if it persists |
@@ -99,8 +103,9 @@ If `codex` is not found on macOS, use `/Applications/ChatGPT.app/Contents/Resour
 
 - When testing the installer, set `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to temporary folders. The skill links are always made in the real home folder, so re-run it from the real clone afterwards.
 - `npm run build`, `npm test`, `npm run smoke` (live, read-only). Tests need a build first.
-- `src/server.ts` tools · `src/chatgpt.ts` app-server client · `src/claude.ts` headless Claude · `src/gate.ts` hook that blocks unlisted tools · `src/platform.ts` everything that differs per system · `src/register.ts` turning the bridge on · `src/detect.ts` known AI tools · `src/plan.ts` setup steps · `src/cli.ts` commands.
+- `src/server.ts` tools · `src/chatgpt.ts` app-server client · `src/claude.ts` headless Claude · `src/local.ts` connectors from other apps' settings files · `src/gate.ts` hook that blocks unlisted tools · `src/platform.ts` everything that differs per system · `src/register.ts` turning the bridge on · `src/detect.ts` known AI tools · `src/plan.ts` setup steps · `src/cli.ts` commands.
 - `site/` is the website (plain HTML, no build). Pushing to `main` puts it live. Vercel settings stay in the ignored `.vercel` folder; never commit them or any token.
 - To recognise another AI tool, add a line to `KNOWN` in `src/detect.ts`.
+- ROADMAP.md says what comes next. Update it, and the roadmap on the site, when something ships.
 - Keep it read-only, never print fetched content in tests, and return an error rather than an answer that no connector backed.
 - TypeScript strict, zod at every boundary. Commits: `type(scope): description`.

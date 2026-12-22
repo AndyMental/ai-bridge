@@ -29,6 +29,7 @@
   <nav aria-label="Main">
     <a href="#history">History</a>
     <a href="#how">How it works</a>
+    <a href="#roadmap">Roadmap</a>
     <a href="#contribute">Contribute</a>
     <a href="https://github.com/AndyMental/ai-bridge">GitHub</a>
   </nav>
@@ -84,6 +85,11 @@
         <div><h3>Windows and Linux</h3>
         <p>One installer now covers all three systems. Its first tests found a bug on Windows, where the bridge couldn't find Claude. <a href="https://github.com/AndyMental/ai-bridge/commit/97be34e">See the fix</a></p></div>
       </li>
+      <li>
+        <p class="when">Same evening</p>
+        <div><h3>Beyond ChatGPT, Claude and Gemini</h3>
+        <p>The bridge can now use connectors saved in other AI apps, such as Cursor and Antigravity. In testing, one tool that runs any code had labelled itself read-only, so tools like that are now left out.</p></div>
+      </li>
     </ol>
   </section>
 
@@ -114,6 +120,10 @@
         <p>Claude runs in the background and can only use a fixed list of tools that read.</p>
       </div>
       <div>
+        <h3>Your other apps' connectors</h3>
+        <p>The bridge finds connectors saved in apps like Cursor and VS Code. It starts one when you ask for it, and only runs tools labelled read-only.</p>
+      </div>
+      <div>
         <h3>Gemini</h3>
         <p>Your assistant asks Gemini in your signed-in browser. It is told to only read, but nothing enforces that yet.</p>
       </div>
@@ -131,13 +141,27 @@
     <p class="note">You can also <a href="https://github.com/AndyMental/ai-bridge#install-it-yourself">install it yourself</a>.</p>
   </section>
 
+  <section class="wrap" id="roadmap">
+    <h2>What comes next</h2>
+    <p class="intro">The goal is that any AI app you use can read through any connector you have, wherever you set it up.</p>
+    <dl class="road">
+      <dt>Working now</dt>
+      <dd>ChatGPT, Claude and Gemini, plus connectors saved in other apps. I have read data through one from Cursor, and connected to others from Antigravity, Claude and Codex. VS Code, Windsurf, Gemini CLI, Copilot CLI and LM Studio still need someone to try them.</dd>
+      <dt>Next</dt>
+      <dd>Connectors that need their own sign-in, and a way for you to approve tools that carry no read-only label.</dd>
+      <dt>Being checked</dt>
+      <dd>Perplexity, Microsoft Copilot, Mistral, and Gemini without a browser. I don't know yet which of these will allow it.</dd>
+    </dl>
+    <p class="note"><a href="https://github.com/AndyMental/ai-bridge/blob/main/ROADMAP.md">Read the full roadmap</a></p>
+  </section>
+
   <section class="wrap" id="contribute">
     <h2>Where it needs help</h2>
     <p class="intro">I have only tested real reads on one Mac. If you have a different computer, different apps or different connectors, you can help today.</p>
     <div class="jobs">
       <div><h3>Try it on Windows or Linux</h3><p>The installer is tested there, but nobody has fetched real data while signed in.</p></div>
       <div><h3>Try OneDrive, SharePoint or Google Chat</h3><p>These are the connectors I built it for, and I couldn't test them on my own accounts.</p></div>
-      <div><h3>Add a route to another app</h3><p>It can spot Cursor, VS Code, Gemini CLI, Ollama and others, but can't read through them yet. Start in <a href="https://github.com/AndyMental/ai-bridge/blob/main/src/detect.ts">detect.ts</a>.</p></div>
+      <div><h3>Add another AI app</h3><p>If yours is missing and keeps its connectors in a settings file, it may take one line in <a href="https://github.com/AndyMental/ai-bridge/blob/main/src/detect.ts">detect.ts</a>.</p></div>
       <div><h3>Add read tools for Claude</h3><p>Gmail, Drive, Calendar, Notion and Google Chat are on the list. Slack and others need adding in <a href="https://github.com/AndyMental/ai-bridge/blob/main/src/config.ts">config.ts</a>.</p></div>
       <div><h3>Make Gemini safer</h3><p>The Gemini route needs a real read-only check, like the other two have.</p></div>
       <div><h3>Tell me when ChatGPT breaks it</h3><p>That route uses an interface OpenAI calls experimental, so an app update could stop it working.</p></div>

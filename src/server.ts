@@ -7,6 +7,7 @@ import { askClaude } from './claude.js';
 import { DEFAULT_CLAUDE_TOOLS, findClaude, findCodex, loadConfig } from './config.js';
 import { callerFrom, listAccounts, pickAccount, reachable, type Account } from './accounts.js';
 import { detect } from './detect.js';
+import { LocalConnectors, localServers } from './local.js';
 import { accountStatus } from './status.js';
 import { appOf, findTools, wrapResult } from './tools.js';
 
@@ -22,6 +23,8 @@ const chatgptFor = (a: Account) => {
   return client;
 };
 const chatgpt = (name?: string) => chatgptFor(pickAccount(others(), 'chatgpt', name));
+const localList = () => (cfg.localConnectors ? localServers(caller()) : []);
+const local = new LocalConnectors(localList, cfg.searchDirs);
 const accountArg = z.string().optional().describe('Account name from bridge_status. Omit when there is only one.');
 const server = new McpServer({ name: 'ai-bridge', version: '0.1.0' });
 
@@ -36,11 +39,12 @@ const reply = async (work: () => Promise<string>) => {
 
 server.registerTool(
   'bridge_status',
-  { description: 'Says which app you are being called from, and lists the other ChatGPT and Claude accounts on this computer you can pull from: signed in or not, plan, usage and connectors. Also lists every AI tool detected on this computer, including the Gemini browser route.', annotations },
+  { description: 'Says which app you are being called from, and lists the other ChatGPT and Claude accounts on this computer you can pull from: signed in or not, plan, usage and connectors. Also lists every AI tool detected on this computer, including the Gemini browser route, and the local connectors other apps have set up.', annotations },
   () => 
     reply(async () => {
       const pullFrom = await Promise.all(others().map((a) => accountStatus(cfg, a, chatgptFor)));
-      return JSON.stringify({ callingFrom: caller(), pullFrom, aiToolsOnThisComputer: detect() }, null, 2);
+      const localConnectors = localList().map(({ name, apps }) => ({ connector: name, setUpIn: apps }));
+      return JSON.stringify({ callingFrom: caller(), pullFrom, localConnectors, aiToolsOnThisComputer: detect() }, null, 2);
     }),
 );
 
@@ -98,15 +102,47 @@ const askTool = server.registerTool(
     }),
 );
 
+const findLocal = server.registerTool(
+  'local_find_tools',
+  {
+    description:
+      'Find read-only tools in a connector that another AI app on this computer has set up (Cursor, VS Code, Windsurf, Gemini CLI, LM Studio, Claude, Codex and others). Get connector names from bridge_status. This starts that connector.',
+    inputSchema: {
+      connector: z.string().describe('Name from localConnectors in bridge_status'),
+      query: z.string().default('').describe('What you need, e.g. "search issues". Empty lists the first tools.'),
+    },
+    annotations,
+  },
+  ({ connector, query }) =>
+    reply(async () => {
+      const tools = await local.tools(connector);
+      const hits = findTools(tools, query, connector, 12);
+      if (!hits.length) return `"${connector}" has ${tools.length} tools, but labels none of them read-only, so the bridge can't use it.`;
+      return JSON.stringify(hits.map((t) => ({ tool: t.name, description: t.description?.slice(0, 600), inputSchema: t.inputSchema })));
+    }),
+);
+
+const callLocal = server.registerTool(
+  'local_call',
+  {
+    description: 'Run one read-only tool from a local connector and return its raw data. Get the name and arguments from local_find_tools.',
+    inputSchema: { connector: z.string(), tool: z.string(), arguments: z.record(z.string(), z.unknown()).default({}) },
+    annotations,
+  },
+  ({ connector, tool, arguments: args }) => reply(async () => wrapResult(`local connector ${connector}`, await local.call(connector, tool, args))),
+);
+
 // Hide the tools for the calling app itself, unless it has extra accounts to pull from.
 server.server.oninitialized = () => {
   const has = (app: Account['app']) => others().some((a) => a.app === app);
   if (!has('chatgpt')) { findTool.disable(); callTool.disable(); }
   if (!has('claude')) askTool.disable();
+  if (!localList().length) { findLocal.disable(); callLocal.disable(); }
 };
 
 const stop = () => {
   for (const c of clients.values()) c.close();
+  local.close();
   process.exit(0);
 };
 process.on('SIGTERM', stop);
