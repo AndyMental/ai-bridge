@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import { z } from 'zod';
-import { accountHome, listAccounts, makeAccount, type Account, type App } from './accounts.js';
+import { accountHome, DEFAULT_ACCOUNT, listAccounts, makeAccount, type Account, type App } from './accounts.js';
 import { ChatGpt } from './chatgpt.js';
 import { AccountEntrySchema, findClaude, findCodex, loadConfig, saveConfig } from './config.js';
 import { detect } from './detect.js';
@@ -19,8 +19,8 @@ const APPS = {
 
 const installed = (app: App) => { try { return APPS[app].find(loadConfig()); } catch { return undefined; } };
 
-async function scan(): Promise<Machine> {
-  console.log('Checking this computer...');
+async function scan(quiet = false): Promise<Machine> {
+  if (!quiet) console.log('Checking this computer...');
   const cfg = loadConfig();
   const clients = new Map<string, ChatGpt>();
   const chatgptFor = (a: Account) => {
@@ -151,10 +151,15 @@ async function setup(): Promise<void> {
 
 const [cmd, ...rest] = process.argv.slice(2);
 try {
-  if (cmd === 'doctor') show(await scan());
+  if (cmd === 'doctor' && rest[0] === '--json') {
+    const machine = await scan(true);
+    const { fixes, extras } = planSteps(machine);
+    console.log(JSON.stringify({ ready: fixes.length === 0, needed: fixes, optional: extras, ...machine }, null, 2));
+  } else if (cmd === 'doctor') show(await scan());
+  else if (cmd === 'signin') signIn(AccountEntrySchema.shape.app.parse(rest[0]), DEFAULT_ACCOUNT);
   else if (cmd === 'setup') await setup();
   else if (cmd === 'add') add(rest[0], rest[1]);
-  else console.log('Usage: npm run gateway -- doctor | setup | add <chatgpt|claude> <name>');
+  else console.log('Usage: npm run gateway -- doctor [--json] | setup | signin <chatgpt|claude> | add <chatgpt|claude> <name>');
 } catch (e) {
   console.error(explain(e));
   process.exitCode = 1;

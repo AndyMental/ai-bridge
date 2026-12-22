@@ -1,0 +1,99 @@
+# ai-bridge: guide for AI assistants
+
+You are probably here because someone asked you to set this up. Follow "Set it up". If you are changing the code, see "Work on the code".
+
+## What it does
+
+ai-bridge lets the AI app a person is using read data through connectors that only another of their AI apps has. Example: Claude reads OneDrive through ChatGPT. It is a local MCP server (`dist/server.js`, started by each app over stdio) plus a skill (`skill/ai-bridge/SKILL.md`).
+
+| From | Pulls from | How |
+|---|---|---|
+| Any MCP app | ChatGPT's connectors | The ChatGPT desktop app's own `app-server`; no model runs |
+| Any MCP app | Claude's connectors | `claude -p` in the background, limited to a list of read tools |
+| An assistant with browser tools | Gemini | gemini.google.com in the person's signed-in browser |
+
+## Set it up
+
+### 1. Check the requirements
+
+- macOS. Windows and Linux are not supported; say so and stop.
+- Node.js 20 or later, and git.
+- An account with both ChatGPT and Claude, and ideally both desktop apps. The setup can install a missing command-line tool. Gemini is optional and only needs a browser.
+- The connectors must already be connected inside ChatGPT or Claude. The bridge does not connect them.
+
+You must be running on the person's own Mac. If you are in a cloud sandbox or a chat with no shell, give them the commands to run in Terminal instead.
+
+### 2. Tell the person before you start
+
+- Data fetched through the bridge is sent to the AI they are asking from. For work data, they should check that their company allows it.
+- The installer adds an `ai-bridge` entry to `~/.claude.json` and `~/.codex/config.toml`, and links the skill into `~/.claude/skills` and `~/.agents/skills`.
+
+### 3. Install
+
+Clone it somewhere permanent, because the apps run it from that folder:
+
+    git clone https://github.com/AndyMental/ai-bridge.git ~/ai-bridge
+    cd ~/ai-bridge
+    ./install.sh
+
+Without an interactive terminal the installer never waits for an answer: it builds, turns the bridge on in the apps already installed, prints what it found and exits. In a terminal it asks the person about each missing step.
+
+### 4. Finish what is missing
+
+    npm run --silent gateway -- doctor --json
+
+`ready: true` means nothing more is needed. Otherwise handle the items in `needed` one at a time, in any order, by their `kind`. Each also has `text`, a plain description to show the person, and most have `app` (`chatgpt` or `claude`). If you meet a `kind` that is not listed here, show its `text` and ask. Run the check again after each one:
+
+| `kind` | Do this |
+|---|---|
+| `install` | Ask the person and wait for a yes; if you cannot ask, skip it and report it. Then `npm install -g @openai/codex` (chatgpt) or `npm install -g @anthropic-ai/claude-code` (claude), and `./install.sh --register-only` |
+| `signin` | If `account` is `default`: `npm run gateway -- signin <app>`. Otherwise: `npm run gateway -- add <app> <account>` |
+| `register` | `./install.sh --register-only` |
+
+`optional` items are suggestions. Offer them; do not run them unasked:
+
+- `reconnect`: the person reconnects the named connector in that app's Settings > Connectors.
+- `add`: a second account, e.g. `npm run gateway -- add chatgpt work`.
+- `gemini`: they open gemini.google.com and check which account is signed in.
+
+**Sign-in is always done by the person.** The command opens their browser. Tell them which account to choose and wait. If it needs a code pasted back, have them run the command in their own Terminal. Never ask for, type or read a password, code or token.
+
+### 5. Restart and check
+
+The person restarts Claude and ChatGPT (quit fully, then reopen). This ends your session if you run inside one of them, so say what comes next first. Nothing is lost: a new session can run `doctor --json` to see the current state. Then:
+
+1. Call the `bridge_status` tool. `callingFrom` should name the current app and `pullFrom` should list the others.
+2. Try one real request, e.g. "Use the bridge to list my recent OneDrive files".
+
+`npm run smoke` checks from the command line. It makes a small read-only Gmail query through Claude and prints only a count. It prints one line per check. If only the `claude_ask:` line says FAILED and `bridge_status` shows no Gmail under Claude, the bridge itself is fine.
+
+## Fix common problems
+
+| Problem | Fix |
+|---|---|
+| Bridge tools do not appear | Quit and reopen the app. Check `ai-bridge` is under that tool's `mcpServers` in `doctor --json` |
+| It stopped after the folder was moved or Node was upgraded | Run `./install.sh` again; the entries hold full paths |
+| "No matching read-only tool" for an app | The message lists what is connected. Either the person connects the missing one in ChatGPT's settings (OneDrive is part of SharePoint there), or another account holds it: check `bridge_status`, and offer `add` |
+| "Claude did not use any connector" | Connect it in Claude, or name the source in the question. For connectors other than Gmail, Drive, Calendar, Notion and Google Chat, add their read tools to `extraClaudeTools` (see README) |
+| Claude is "not signed in" though the desktop app works | The command-line tool has its own sign-in: `npm run gateway -- signin claude` |
+| "can change data. This bridge is read-only" | Working as intended. Give the person a draft instead |
+| ChatGPT route breaks after an app update | It uses an experimental OpenAI interface. Run `git pull && ./install.sh`, then open an issue if it persists |
+
+Never work around the read-only checks, copy sign-in tokens between accounts, or switch accounts to get past usage limits.
+
+## Remove it
+
+    claude mcp remove -s user ai-bridge
+    codex mcp remove ai-bridge
+    rm ~/.claude/skills/ai-bridge ~/.agents/skills/ai-bridge
+
+If `codex` is not found, use `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`. Extra accounts and settings are in `~/.config/ai-bridge`; that folder holds sign-ins, so ask before deleting it. Then the cloned folder can go.
+
+## Work on the code
+
+- When testing `install.sh`, set `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to temporary folders. The skill links are always made in the real home folder, so re-run it from the real clone afterwards.
+- `npm run build`, `npm test`, `npm run smoke` (live, read-only). Tests need a build first.
+- `src/server.ts` tools · `src/chatgpt.ts` app-server client · `src/claude.ts` headless Claude · `src/gate.ts` hook that blocks unlisted tools · `src/detect.ts` known AI tools · `src/plan.ts` setup steps · `src/cli.ts` commands.
+- To recognise another AI tool, add a line to `KNOWN` in `src/detect.ts`.
+- Keep it read-only, never print fetched content in tests, and return an error rather than an answer that no connector backed.
+- TypeScript strict, zod at every boundary. Commits: `type(scope): description`.

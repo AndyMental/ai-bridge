@@ -10,9 +10,15 @@ A local MCP server and skill that let Claude and ChatGPT read data through each 
 
 It reuses the sign-ins of the installed apps. The bridge itself never sees a password and opens no network port.
 
-## Install
+## Have your AI set it up
 
-Needs macOS, Node 20+, the ChatGPT desktop app and Claude, both signed in.
+Paste this into Claude Code, Codex or any assistant that can run commands on your Mac:
+
+> Set up https://github.com/AndyMental/ai-bridge on this Mac for me. Read AGENTS.md in the repo first and follow it. Ask me before installing anything else, and tell me when I need to sign in.
+
+## Install it yourself
+
+Needs macOS, Node 20+, and ChatGPT and Claude accounts, ideally with both desktop apps installed. Gemini is optional. The data sources you want must already be connected inside those apps.
 
     git clone https://github.com/AndyMental/ai-bridge.git
     cd ai-bridge
@@ -28,7 +34,8 @@ For the Claude Desktop **chat** tab, add this under `mcpServers` in `~/Library/A
 
     npm run gateway -- setup                 # the installer's check, any time: scans the computer, then offers only the steps it needs
     npm run gateway -- add chatgpt work      # add one account; you sign in yourself in the browser
-    npm run gateway -- doctor                # sign-ins, plans, usage and connectors
+    npm run gateway -- signin chatgpt        # sign in to the main ChatGPT or Claude account
+    npm run gateway -- doctor                # sign-ins, plans, usage and connectors (--json for scripts)
 
 `setup` and `doctor` also detect the AI apps, command-line tools and local MCP servers on the computer. The list is in `src/detect.ts`; add a line to recognise another tool.
 
@@ -61,6 +68,10 @@ The read tools for that name are already on the list. A Workspace admin may have
     { "claudeModel": "sonnet", "extraClaudeTools": ["mcp__claude_ai_Slack__slack_search_public"] }
 
 Only add tools that read. `codexBin` and `claudeBin` override the detected paths.
+
+## Remove it
+
+The steps are in [AGENTS.md](AGENTS.md#remove-it), along with fixes for common problems.
 
 ## Similar projects
 
